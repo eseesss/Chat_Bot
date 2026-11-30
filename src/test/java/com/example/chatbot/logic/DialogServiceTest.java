@@ -27,7 +27,8 @@ public class DialogServiceTest {
         session = new UserSession("test-chat-id");
 
         service = new DialogService(provider, checker, newsBotService, new NewsSourceFactory(),
-                new LuceneSearchService(new SearchHelper()));
+                new LuceneSearchService(new SearchHelper()),
+                new DigestService());
     }
 
     @Test

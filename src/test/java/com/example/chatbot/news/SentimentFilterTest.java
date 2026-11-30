@@ -20,7 +20,7 @@ class SentimentFilterTest {
 
     // Вспомогательный метод, чтобы не писать new NewsItem(...) 10 раз
     private NewsItem createNews(String title, String text) {
-        return new NewsItem(title, text, "TestSource", "http://test.com", LocalDateTime.now());
+        return new NewsItem(title, text, "TestSource", "http://test.com", LocalDateTime.now(), null, 0);
     }
 
     @Test

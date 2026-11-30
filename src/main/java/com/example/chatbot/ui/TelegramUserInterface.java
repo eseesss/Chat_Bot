@@ -10,6 +10,7 @@ import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 import com.example.chatbot.model.NewsItem;
 import org.telegram.telegrambots.meta.api.methods.send.SendMediaGroup;
 import org.telegram.telegrambots.meta.api.objects.media.InputMediaPhoto;
+import org.telegram.telegrambots.meta.api.objects.media.InputMedia;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -64,29 +65,48 @@ public class TelegramUserInterface implements UserInterface {
         }
     }
 
-    public  void sendMediaGroup(List<NewsItem> newsList){
-        if (newsList == null || newsList.isEmpty()){
+    public void sendMediaGroup(List<NewsItem> newsList) {
+        if (newsList == null || newsList.isEmpty()) {
             showMessage("Новостей для сводки пока нет.");
             return;
         }
-        List<InputMediaPhoto> mediaList = new ArrayList<>();
-        for (int i=0; i < newsList.size(); i++){
+
+        List<InputMedia> mediaList = new ArrayList<>();
+        List<List<InlineKeyboardButton>> buttonRows = new ArrayList<>();
+
+        for (int i = 0; i < newsList.size(); i++) {
             NewsItem news = newsList.get(i);
             InputMediaPhoto media = new InputMediaPhoto(news.imageUrl());
-            InlineKeyboardMarkup markup = new InlineKeyboardMarkup();
-            InlineKeyboardMarkup button = new InlineKeyboardButton();
-            button.setText("\uD83D\uDCD6 Читать новость " + (i + 1));
-            button.setUrl(news.url());
-            markup.setKeyboard(Collections.singletonList(Collections.singletonList(button)));
-            media.setReplyMarkup(markup);
             if (i == 0) {
                 media.setCaption("🔥 Бум-новости недели (Топ-4):");
             }
             mediaList.add(media);
+            InlineKeyboardButton button = new InlineKeyboardButton();
+            String title = news.title();
+
+            if (title.length() > 40) {
+                title = title.substring(0, 37) + "...";
+            }
+            button.setText("📖 " + title);
+            button.setUrl(news.url());
+            button.setUrl(news.url());
+            List<InlineKeyboardButton> row = new ArrayList<>();
+            row.add(button);
+            buttonRows.add(row);
         }
-        SendMediaGroup  sendMediaGroup = new SendMediaGroup(chatId, mediaList);
+        SendMediaGroup sendMediaGroup = new SendMediaGroup(chatId, mediaList);
         try {
             bot.execute(sendMediaGroup);
+            SendMessage message = new SendMessage();
+            message.setChatId(chatId);
+            message.setText("Выберите новость для чтения:");
+
+            InlineKeyboardMarkup markup = new InlineKeyboardMarkup();
+            markup.setKeyboard(buttonRows);
+            message.setReplyMarkup(markup);
+
+            bot.execute(message);
+
         } catch (TelegramApiException e) {
             e.printStackTrace();
             showMessage("Ошибка при отправке альбома: " + e.getMessage());

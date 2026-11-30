@@ -102,7 +102,7 @@ public class DialogService {
         }
 
         if (trimmed.equals("/digest")){
-            List<NewsItem> top = getDigetsNews(session);
+            List<NewsItem> top = getDigestNews(session);
             if (top.isEmpty()) return "Нет новостей для сводки";
             StringBuilder sb = new StringBuilder("🔥 Бум-новости недели:\n\n");
             for (NewsItem item : top) {
@@ -246,7 +246,7 @@ public String handleBack(UserSession session) {
         return newsBotService.formatNewsForTelegram(nextPage);
     }
 
-    public List<NewsItem> getDigetsNews(UserSession session){
+    public List<NewsItem> getDigestNews(UserSession session){
         if (session.getCurrentNewsFeed() == null || session.getCurrentNewsFeed().isEmpty()){
             getNewsForSource(session.getCurrentSource(), session);
         }

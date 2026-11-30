@@ -27,7 +27,8 @@ public class Main {
         NewsBotService newsService = new NewsBotService(newsSource);
         SearchHelper searchHelper = new SearchHelper();
         LuceneSearchService luceneSearchService = new LuceneSearchService(searchHelper);
-        DialogService dialogService = new DialogService(repo, checker, newsService, factory, luceneSearchService);
+        DigestService digestService = new DigestService();
+        DialogService dialogService = new DialogService(repo, checker, newsService, factory, luceneSearchService, digestService);
         SessionManager sessionManager = new SessionManager();
 
         String mode = args.length > 0 ? args[0].toLowerCase() : "console";

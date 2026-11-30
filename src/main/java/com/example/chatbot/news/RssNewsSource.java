@@ -47,11 +47,19 @@ public class RssNewsSource implements NewsSource {
                 LocalDateTime published = Optional.ofNullable(entry.getPublishedDate())
                         .map(date -> date.toInstant().atZone(ZoneId.systemDefault()).toLocalDateTime())
                         .orElse(LocalDateTime.now());
+
                 String imageUrl = null;
-                if (entry.getEnclosures() != null && !entry.getEnclosures().isEmpty()){
+                if (entry.getEnclosures() != null && !entry.getEnclosures().isEmpty()) {
                     imageUrl = entry.getEnclosures().get(0).getUrl();
                 }
-                if (imageUrl == null || imageUrl.isEmpty()){
+                if (imageUrl == null || imageUrl.isEmpty()) {
+                    java.util.regex.Pattern pattern = java.util.regex.Pattern.compile("<img[^>]+src=\"([^\"]+)\"");
+                    java.util.regex.Matcher matcher = pattern.matcher(text);
+                    if (matcher.find()) {
+                        imageUrl = matcher.group(1);
+                    }
+                }
+                if (imageUrl == null || imageUrl.isEmpty()) {
                     imageUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ac/No_image_available.svg/600px-No_image_available.svg.png";
                 }
 
