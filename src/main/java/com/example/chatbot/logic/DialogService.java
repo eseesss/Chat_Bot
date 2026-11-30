@@ -23,17 +23,20 @@ public class DialogService {
     private final NewsBotService newsBotService;
     private final NewsSourceFactory newsSourceFactory;
     private final LuceneSearchService luceneSearchService;
+    private final DigestService digestService;
 
     public DialogService(QuestionProvider questionProvider,
                          AnswerChecker answerChecker,
                          NewsBotService newsBotService,
                          NewsSourceFactory newsSourceFactory,
-                         LuceneSearchService luceneSearchService) {
+                         LuceneSearchService luceneSearchService,
+                         DigestService digestService) {
         this.questionProvider = questionProvider;
         this.answerChecker = answerChecker;
         this.newsBotService = newsBotService;
         this.newsSourceFactory = newsSourceFactory;
         this.luceneSearchService = luceneSearchService;
+        this.digestService = digestService;
     }
 
     public String processInput(String input, UserSession session) {
@@ -96,6 +99,16 @@ public class DialogService {
 
         if (trimmed.equals("/more")) {
             return getMoreNews(session);
+        }
+
+        if (trimmed.equals("/digest")){
+            List<NewsItem> top = getDigetsNews(session);
+            if (top.isEmpty()) return "Нет новостей для сводки";
+            StringBuilder sb = new StringBuilder("🔥 Бум-новости недели:\n\n");
+            for (NewsItem item : top) {
+                sb.append("🔹 ").append(item.title()).append("\n").append(item.url()).append("\n\n");
+            }
+            return sb.toString();
         }
 
         return processAnswer(trimmed, session);
@@ -233,6 +246,12 @@ public String handleBack(UserSession session) {
         return newsBotService.formatNewsForTelegram(nextPage);
     }
 
+    public List<NewsItem> getDigetsNews(UserSession session){
+        if (session.getCurrentNewsFeed() == null || session.getCurrentNewsFeed().isEmpty()){
+            getNewsForSource(session.getCurrentSource(), session);
+        }
+        return digestService.getTop4News(session.getCurrentNewsFeed());
+    }
     public String startDialog(UserSession session) {
         session.setStarted(true);
         String greeting = "Привет! Я бот-викторина. Напиши \\help, чтобы узнать правила.\n\n";
