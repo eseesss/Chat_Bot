@@ -57,7 +57,11 @@ public class TelegramUserInterface implements UserInterface {
         editMessageText.setChatId(chatId);
         editMessageText.setMessageId(messageId);
         editMessageText.setText(newText);
-        editMessageText.setReplyMarkup(keyboard);
+
+        if (keyboard != null) {
+            editMessageText.setReplyMarkup(keyboard);
+        }
+
         try {
             bot.execute(editMessageText);
         } catch (TelegramApiException e) {

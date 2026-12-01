@@ -169,7 +169,7 @@ public class TelegramBotHandler extends TelegramLongPollingBot {
             case MENU_VICTORINA:
             case MENU_SEARCH:
             default:
-                return new InlineKeyboardMarkup();
+                return null;
         }
     }
 
