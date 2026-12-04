@@ -120,7 +120,7 @@ public class TelegramBotHandler extends TelegramLongPollingBot {
         if (callback == Callback.MENU_DIGEST) {
             List<NewsItem> digestNews = dialogService.getDigestNews(session);
             tgUi.sendMediaGroup(digestNews);
-            editMessageText(chatId, messageId, "🔥 Сводка «Бум недели» отправлена!", new InlineKeyboardMarkup());
+            editMessageText(chatId, messageId, "🔥 Сводка «Бум недели» отправлена!", null);
             return;
         }
 
@@ -141,7 +141,9 @@ public class TelegramBotHandler extends TelegramLongPollingBot {
         editMessage.setChatId(chatId);
         editMessage.setMessageId(messageId);
         editMessage.setText(text);
-        editMessage.setReplyMarkup(keyboard);
+        if (keyboard != null) {
+            editMessage.setReplyMarkup(keyboard);
+        }
         try {
             execute(editMessage);
         } catch (TelegramApiException e) {

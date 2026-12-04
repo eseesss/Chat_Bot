@@ -2,17 +2,11 @@ package com.example.chatbot.logic;
 
 import com.example.chatbot.model.NewsItem;
 import com.example.chatbot.model.Question;
-import com.example.chatbot.news.NewsFilter;
-import com.example.chatbot.news.NewsSource;
-import com.example.chatbot.news.NewsSourceFactory;
-import com.example.chatbot.news.NoFilter;
-import com.example.chatbot.news.SentimentFilter;
+import com.example.chatbot.news.*;
 import com.example.chatbot.questions.QuestionProvider;
 import com.example.chatbot.session.UserSession;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Collectors;
 
 public class DialogService {
 
@@ -247,10 +241,10 @@ public String handleBack(UserSession session) {
     }
 
     public List<NewsItem> getDigestNews(UserSession session){
-        if (session.getCurrentNewsFeed() == null || session.getCurrentNewsFeed().isEmpty()){
-            getNewsForSource(session.getCurrentSource(), session);
-        }
-        return digestService.getTop4News(session.getCurrentNewsFeed());
+        VkNewsSource vkSource = new VkNewsSource();
+        List<NewsItem> vkNews = vkSource.fetch();
+
+        return digestService.getTop4News(vkNews);
     }
     public String startDialog(UserSession session) {
         session.setStarted(true);

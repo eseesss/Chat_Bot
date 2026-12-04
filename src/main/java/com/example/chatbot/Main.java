@@ -4,6 +4,7 @@ import com.example.chatbot.logic.*;
 import com.example.chatbot.model.Question;
 import com.example.chatbot.news.NewsSource;
 import com.example.chatbot.news.NewsSourceFactory;
+import com.example.chatbot.news.VkNewsSource;
 import com.example.chatbot.questions.InMemoryQuestionRepository;
 import com.example.chatbot.questions.QuestionFactory;
 import com.example.chatbot.session.SessionManager;

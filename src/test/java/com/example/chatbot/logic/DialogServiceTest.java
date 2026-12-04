@@ -2,6 +2,7 @@ package com.example.chatbot.logic;
 
 import com.example.chatbot.model.Question;
 import com.example.chatbot.news.NewsSourceFactory;
+import com.example.chatbot.news.VkNewsSource;
 import com.example.chatbot.questions.QuestionProvider;
 import com.example.chatbot.session.UserSession;
 import org.junit.jupiter.api.Assertions;
