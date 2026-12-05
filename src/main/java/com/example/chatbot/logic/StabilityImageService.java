@@ -1,186 +1,128 @@
 package com.example.chatbot.logic;
 
-import org.jsoup.Jsoup;
-import org.jsoup.nodes.Document;
-import org.jsoup.nodes.Element;
-import org.jsoup.select.Elements;
-
 import javax.imageio.ImageIO;
 import java.awt.*;
+import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
-import java.net.URI;
-import java.net.URLEncoder;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
-import java.util.HashSet;
-import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 
 public class StabilityImageService {
 
-    private final HttpClient httpClient;
-    private final Set<String> usedUrls = new HashSet<>();
-
-    public StabilityImageService() {
-        this.httpClient = HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(15))
-                .followRedirects(HttpClient.Redirect.NORMAL)
-                .build();
-    }
+    private record CardTheme(String categoryName, Color bgStart, Color bgEnd, Color accentColor) {}
 
     public byte[] generateImage(String newsTitle) throws Exception {
-        String searchQuery = extractSearchQuery(newsTitle);
-        System.out.println("Ищем фото для новости [" + newsTitle + "] по запросу: " + searchQuery);
-
-        // 1. Ищем реальную фотографию через Bing Images по ключевой фразе
-        String imageUrl = findImageViaWebSearch(searchQuery);
-
-        if (imageUrl != null) {
-            usedUrls.add(imageUrl);
-            try {
-                return downloadBytes(imageUrl);
-            } catch (Exception e) {
-                System.err.println("Не удалось скачать найденное фото (" + e.getMessage() + "), создаём карточку...");
-            }
-        }
-
-        // 2. Резерв: стильная новостная карточка средствами Java, если сайт не отдал картинку
-        return createNewsCardImage(newsTitle, searchQuery);
+        CardTheme theme = detectTheme(newsTitle);
+        return createStyledNewsCard(newsTitle, theme);
     }
 
-    private String extractSearchQuery(String text) {
+    private CardTheme detectTheme(String text) {
         String lower = text.toLowerCase();
 
-        if (lower.contains("медал") || lower.contains("золот") || lower.contains("чемпион") || lower.contains("турнир") || lower.contains("пловец") || lower.contains("плаван")) {
-            return "золотая медаль плавание спорт";
+        if (lower.contains("медал") || lower.contains("золот") || lower.contains("чемпион") || lower.contains("турнир") || lower.contains("пловец") || lower.contains("футбол") || lower.contains("хокке") || lower.contains("матч")) {
+            return new CardTheme("СПОРТ И ПОБЕДЫ", new Color(13, 59, 62), new Color(22, 105, 102), new Color(255, 195, 0));
         }
-        if (lower.contains("футбол") || lower.contains("матч") || lower.contains("хокке") || lower.contains("фанат") || lower.contains("стадион")) {
-            return "футбольный стадион матч";
-        }
-        if (lower.contains("полиц") || lower.contains("задержан") || lower.contains("суд") || lower.contains("закон") || lower.contains("протест")) {
-            return "полиция патруль город";
-        }
-        if (lower.contains("цвет") || lower.contains("памятник") || lower.contains("могил") || lower.contains("мемориал") || lower.contains("праздник") || lower.contains("москв")) {
-            return "Москва Кремль Могила Неизвестного Солдата";
-        }
-        if (lower.contains("космос") || lower.contains("ракет") || lower.contains("спутник") || lower.contains("мкс") || lower.contains("лун")) {
-            return "запуск ракеты космос";
+        if (lower.contains("космос") || lower.contains("ракет") || lower.contains("спутник") || lower.contains("мкс") || lower.contains("лун") || lower.contains("учен") || lower.contains("технолог")) {
+            return new CardTheme("НАУКА И КОСМОС", new Color(28, 22, 66), new Color(64, 43, 128), new Color(0, 210, 255));
         }
         if (lower.contains("рубл") || lower.contains("доллар") || lower.contains("банк") || lower.contains("эконом") || lower.contains("нефт") || lower.contains("газ")) {
-            return "финансы биржа экономика";
+            return new CardTheme("ЭКОНОМИКА", new Color(24, 34, 48), new Color(44, 62, 80), new Color(46, 204, 113));
         }
-        if (lower.contains("погод") || lower.contains("снег") || lower.contains("дожд") || lower.contains("мороз") || lower.contains("ураган")) {
-            return "погода шторм город";
+        if (lower.contains("полиц") || lower.contains("задержан") || lower.contains("суд") || lower.contains("закон") || lower.contains("протест") || lower.contains("чп")) {
+            return new CardTheme("ПРОИСШЕСТВИЯ", new Color(58, 20, 32), new Color(98, 32, 48), new Color(255, 94, 87));
         }
-        if (lower.contains("самолет") || lower.contains("авиа") || lower.contains("поезд") || lower.contains("дорог") || lower.contains("транспорт")) {
-            return "самолет аэропорт";
-        }
-        if (lower.contains("врач") || lower.contains("больниц") || lower.contains("медицин") || lower.contains("вирус") || lower.contains("здоров")) {
-            return "медицина больница врачи";
-        }
-        if (lower.contains("ии") || lower.contains("нейросет") || lower.contains("технолог") || lower.contains("робот") || lower.contains("учен")) {
-            return "технологии наука лаборатория";
+        if (lower.contains("москв") || lower.contains("цвет") || lower.contains("памятник") || lower.contains("праздник") || lower.contains("город")) {
+            return new CardTheme("В СТРАНЕ", new Color(20, 38, 76), new Color(36, 72, 138), new Color(255, 177, 66));
         }
 
-        return text.replaceAll("https?://\\S+", "")
-                .replaceAll("[^а-яА-Яa-zA-Z0-9\\s]", " ")
-                .replaceAll("\\s+", " ")
-                .trim();
+        return new CardTheme("ГЛАВНОЕ ЗА НЕДЕЛЮ", new Color(25, 32, 56), new Color(45, 58, 96), new Color(255, 107, 107));
     }
 
-    private String findImageViaWebSearch(String query) {
-        try {
-            String encoded = URLEncoder.encode(query, StandardCharsets.UTF_8);
-            String searchUrl = "https://" + "https://bing.com" + "/images/search?q=" + encoded + "&first=1";
-
-            Document doc = Jsoup.connect(searchUrl)
-                    .userAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
-                    .header("Accept-Language", "ru-RU,ru;q=0.9,en-US;q=0.8")
-                    .timeout(10000)
-                    .get();
-
-            Elements cards = doc.select("a.iusc");
-            Pattern urlPattern = Pattern.compile("\"murl\"\\s*:\\s*\"(https?:\\\\?/\\\\?/[^\"]+)\"");
-
-            for (Element card : cards) {
-                String mAttr = card.attr("m");
-                Matcher matcher = urlPattern.matcher(mAttr);
-                if (matcher.find()) {
-                    String imgUrl = matcher.group(1).replace("\\/", "/");
-                    String lower = imgUrl.toLowerCase();
-                    if ((lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png"))
-                            && !usedUrls.contains(imgUrl)) {
-                        System.out.println("Найдено фото в Bing: " + imgUrl);
-                        return imgUrl;
-                    }
-                }
-            }
-        } catch (Exception e) {
-            System.err.println("Веб-поиск фото недоступен: " + e.getMessage());
-        }
-        return null;
-    }
-
-    private byte[] downloadBytes(String url) throws Exception {
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(url))
-                .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
-                .timeout(Duration.ofSeconds(15))
-                .GET()
-                .build();
-
-        HttpResponse<byte[]> response = httpClient.send(request, HttpResponse.BodyHandlers.ofByteArray());
-        if (response.statusCode() != 200) {
-            throw new RuntimeException("Код ответа: " + response.statusCode());
-        }
-        return response.body();
-    }
-
-    private byte[] createNewsCardImage(String title, String category) throws Exception {
-        int width = 800;
-        int height = 500;
+    private byte[] createStyledNewsCard(String title, CardTheme theme) throws Exception {
+        int width = 900;
+        int height = 540;
         BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = image.createGraphics();
 
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
 
-        GradientPaint gradient = new GradientPaint(0, 0, new Color(25, 42, 86), width, height, new Color(39, 60, 117));
+        // 1. Фоновый диагональный градиент
+        GradientPaint gradient = new GradientPaint(0, 0, theme.bgStart(), width, height, theme.bgEnd());
         g.setPaint(gradient);
         g.fillRect(0, 0, width, height);
 
-        g.setColor(new Color(232, 65, 24));
-        g.fillRect(0, 0, width, 14);
+        // 2. Декоративные полупрозрачные круги на фоне
+        g.setColor(new Color(255, 255, 255, 14));
+        g.fillOval(width - 340, -120, 480, 480);
+        g.setColor(new Color(255, 255, 255, 9));
+        g.fillOval(width - 220, 140, 360, 360);
 
-        g.setFont(new Font("SansSerif", Font.BOLD, 22));
-        g.setColor(new Color(251, 197, 49));
-        g.drawString("БУМ НЕДЕЛИ • " + category.toUpperCase(), 50, 75);
+        // 3. Скруглённый бейдж рубрики сверху слева
+        String badgeText = "🔥 БУМ НЕДЕЛИ  •  " + theme.categoryName();
+        g.setFont(new Font("SansSerif", Font.BOLD, 18));
+        FontMetrics badgeFm = g.getFontMetrics();
+        int badgeWidth = badgeFm.stringWidth(badgeText) + 36;
+        int badgeHeight = 38;
 
+        g.setColor(new Color(theme.accentColor().getRed(), theme.accentColor().getGreen(), theme.accentColor().getBlue(), 45));
+        g.fill(new RoundRectangle2D.Double(55, 45, badgeWidth, badgeHeight, 18, 18));
+
+        g.setColor(theme.accentColor());
+        g.setStroke(new BasicStroke(1.5f));
+        g.draw(new RoundRectangle2D.Double(55, 45, badgeWidth, badgeHeight, 18, 18));
+        g.drawString(badgeText, 73, 70);
+
+        // <--- ИЗМЕНЕНО: увеличили допустимую длину заголовка до 230 символов, чтобы первое предложение до точки помещалось целиком
+        String cleanTitle = title
+                .replaceAll("https?://\\S+", "")
+                .replaceAll("[^а-яА-Яa-zA-Z0-9\\s.,!?«»\"-]", " ")
+                .replaceAll("\\s+", " ")
+                .trim();
+
+        if (cleanTitle.length() > 230) {
+            int lastSpace = cleanTitle.lastIndexOf(' ', 230);
+            cleanTitle = (lastSpace > 120 ? cleanTitle.substring(0, lastSpace) : cleanTitle.substring(0, 230)) + "...";
+        }
+
+        // <--- ИЗМЕНЕНО: увеличили высоту вертикальной акцентной полосы под более длинный заголовок
+        int textStartY = 140;
+        g.setColor(theme.accentColor());
+        g.fillRoundRect(55, textStartY - 24, 6, 265, 6, 6);
+
+        // <--- ИЗМЕНЕНО: размер шрифта 29 и шаг строк 42, чтобы длинное предложение до точки влезло в 6 строк
         g.setColor(Color.WHITE);
-        g.setFont(new Font("SansSerif", Font.BOLD, 34));
-        String cleanTitle = title.replaceAll("[^а-яА-Яa-zA-Z0-9\\s.,!?-]", "").trim();
+        g.setFont(new Font("SansSerif", Font.BOLD, 29));
         String[] words = cleanTitle.split("\\s+");
         StringBuilder line = new StringBuilder();
-        int y = 150;
+        int y = textStartY;
+        int maxTextWidth = width - 140;
+
         for (String word : words) {
-            if (g.getFontMetrics().stringWidth(line + " " + word) > width - 100) {
-                g.drawString(line.toString(), 50, y);
-                y += 46;
+            if (g.getFontMetrics().stringWidth(line + " " + word) > maxTextWidth) {
+                g.drawString(line.toString(), 82, y);
+                y += 42;
                 line = new StringBuilder(word);
-                if (y > 400) break;
+                if (y > 410) break;
             } else {
                 if (!line.isEmpty()) line.append(" ");
                 line.append(word);
             }
         }
-        if (!line.isEmpty() && y <= 400) {
-            g.drawString(line.toString(), 50, y);
+        if (!line.isEmpty() && y <= 410) {
+            g.drawString(line.toString(), 82, y);
         }
+
+        // 7. Нижняя разделительная линия и подпись источника
+        g.setColor(new Color(255, 255, 255, 35));
+        g.fillRect(55, 445, width - 110, 1);
+
+        String currentDate = LocalDate.now().format(DateTimeFormatter.ofPattern("d MMMM yyyy", new Locale("ru")));
+        g.setFont(new Font("SansSerif", Font.PLAIN, 18));
+        g.setColor(new Color(210, 220, 240));
+        g.drawString("РИА Новости  •  Дайджест от " + currentDate, 55, 485);
 
         g.dispose();
         ByteArrayOutputStream baos = new ByteArrayOutputStream();

@@ -5,7 +5,9 @@ import com.vk.api.sdk.client.TransportClient;
 import com.vk.api.sdk.client.VkApiClient;
 import com.vk.api.sdk.client.actors.ServiceActor;
 import com.vk.api.sdk.httpclient.HttpTransportClient;
+import com.vk.api.sdk.objects.photos.PhotoSizes;
 import com.vk.api.sdk.objects.wall.WallItem;
+import com.vk.api.sdk.objects.wall.WallpostAttachment;
 import com.vk.api.sdk.objects.wall.responses.GetResponse;
 
 import java.time.LocalDateTime;
@@ -41,47 +43,47 @@ public class VkNewsSource implements NewsSource {
             for (WallItem post : response.getItems()) {
                 int popularity = calculatePopularityScore(post);
                 String text = post.getText() != null ? post.getText() : "";
-                String title = text.length() > 50 ? text.substring(0, 50) + "..." : text;
+                String cleanText = text.replaceAll("https?://\\S+", "").trim();
+                int endOfLine = cleanText.indexOf('\n');
+                int endOfSentence = cleanText.indexOf(". ");
 
-                String imageUrl = null;
-
-                java.util.regex.Pattern pattern = java.util.regex.Pattern.compile("(https?://ria\\.ru/\\S+)");
-                java.util.regex.Matcher matcher = pattern.matcher(text);
-                String articleUrl = null;
-                if (matcher.find()) {
-                    articleUrl = matcher.group(1);
-                    articleUrl = articleUrl.replaceAll("[.,;!?]+$", "");
+                int cutIndex = -1;
+                if (endOfLine > 0 && endOfSentence > 0) {
+                    cutIndex = Math.min(endOfLine, endOfSentence);
+                } else if (endOfLine > 0) {
+                    cutIndex = endOfLine;
+                } else if (endOfSentence > 0) {
+                    cutIndex = endOfSentence;
                 }
 
-                if (articleUrl != null) {
-                    try {
-                        org.jsoup.nodes.Document doc = org.jsoup.Jsoup.connect(articleUrl)
-                                .userAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
-                                .timeout(5000)
-                                .get();
+                String title;
+                if (cutIndex > 0 && cutIndex <= 250) {
+                    title = cleanText.substring(0, cutIndex).trim();
+                } else if (cleanText.length() > 220) {
+                    int lastSpace = cleanText.lastIndexOf(' ', 220);
+                    title = (lastSpace > 100 ? cleanText.substring(0, lastSpace) : cleanText.substring(0, 220)) + "...";
+                } else {
+                    title = cleanText;
+                }
 
-
-                        org.jsoup.nodes.Element imgElement = doc.selectFirst("img[itemprop=associatedMedia]");
-                        if (imgElement == null) {
-                            imgElement = doc.selectFirst(".article__image img");
+                String imageUrl = null;
+                if (post.getAttachments() != null) {
+                    for (WallpostAttachment attachment : post.getAttachments()) {
+                        if (attachment.getPhoto() != null && attachment.getPhoto().getSizes() != null) {
+                            List<PhotoSizes> sizes = attachment.getPhoto().getSizes();
+                            if (!sizes.isEmpty()) {
+                                imageUrl = sizes.get(sizes.size() - 1).getUrl().toString();
+                                break;
+                            }
                         }
-
-                        if (imgElement != null) {
-                            imageUrl = imgElement.absUrl("src");
-                        }
-                    } catch (Exception e) {
-                        System.err.println("Не удалось спарсить картинку с " + articleUrl + ": " + e.getMessage());
                     }
                 }
 
-                if (imageUrl == null || imageUrl.isEmpty()) {
-                    imageUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ac/No_image_available.svg/600px-No_image_available.svg.png";
-                }
                 result.add(new NewsItem(
                         title,
                         text,
                         SOURCE_NAME,
-                        "https://vk.com/wall" + RIA_GROUP_ID + "_" + post.getId(),
+                        "https://vk.com" + "/wall" + RIA_GROUP_ID + "_" + post.getId(),
                         LocalDateTime.ofInstant(java.time.Instant.ofEpochSecond(post.getDate()), ZoneId.systemDefault()),
                         imageUrl,
                         popularity
