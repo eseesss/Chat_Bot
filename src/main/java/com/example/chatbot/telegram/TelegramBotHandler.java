@@ -1,11 +1,13 @@
 package com.example.chatbot.telegram;
 
 import com.example.chatbot.logic.DialogService;
+import com.example.chatbot.model.NewsItem;
 import com.example.chatbot.session.SessionManager;
 import com.example.chatbot.session.UserSession;
 import com.example.chatbot.ui.TelegramUserInterface;
 import org.telegram.telegrambots.bots.TelegramLongPollingBot;
 import org.telegram.telegrambots.meta.api.methods.AnswerCallbackQuery;
+import org.telegram.telegrambots.meta.api.methods.updatingmessages.EditMessageText;
 import org.telegram.telegrambots.meta.api.objects.CallbackQuery;
 import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
@@ -28,13 +30,25 @@ public class TelegramBotHandler extends TelegramLongPollingBot {
         MORE_NEWS("more_news"),
         FILTER_NONE("filter_none"),
         FILTER_SENTIMENT("filter_sentiment"),
-        BACK("universal_back");
+        BACK("universal_back"),
+        MENU_DIGEST("menu_digest");
 
         private final String data;
-        Callback(String data) { this.data = data; }
-        public String data() { return data; }
+
+        Callback(String data) {
+            this.data = data;
+        }
+
+        public String data() {
+            return data;
+        }
+
         public static Callback from(String data) {
-            for (Callback c : values()) if (c.data.equals(data)) return c;
+            for (Callback c : values()) {
+                if (c.data.equals(data)) {
+                    return c;
+                }
+            }
             return null;
         }
     }
@@ -50,12 +64,9 @@ public class TelegramBotHandler extends TelegramLongPollingBot {
 
     @Override
     public void onUpdateReceived(Update update) {
-        // 1. Обработка текста
         if (update.hasMessage() && update.getMessage().hasText()) {
             handleText(update);
-        }
-        // 2. Обработка кнопок
-        else if (update.hasCallbackQuery()) {
+        } else if (update.hasCallbackQuery()) {
             handleCallback(update);
         }
     }
@@ -66,7 +77,6 @@ public class TelegramBotHandler extends TelegramLongPollingBot {
         UserSession session = sessionManager.getSession(chatId);
         TelegramUserInterface tgUi = new TelegramUserInterface(this, chatId);
 
-        // Главное меню (без кнопки назад)
         if (text.equals("/start")) {
             session.setPendingStep(UserSession.PendingStep.NONE);
             session.setStarted(false);
@@ -74,17 +84,13 @@ public class TelegramBotHandler extends TelegramLongPollingBot {
             return;
         }
 
-        // Вся остальная логика
         String response = dialogService.processInput(text, session);
 
-        // Если это викторина (пользователь отвечает на вопрос) — без кнопки "Назад"
         if (session.isStarted() && session.getPendingStep() == UserSession.PendingStep.NONE) {
             tgUi.showMessage(response);
             return;
         }
 
-        // Если это поиск (или любое другое текстовое действие) — с кнопкой "Назад"
-        // Создаем пустую клавиатуру и добавляем кнопку "Назад"
         InlineKeyboardMarkup markup = addBackButton(new InlineKeyboardMarkup());
         tgUi.sendMessageWithKeyboard(response, markup);
     }
@@ -99,52 +105,73 @@ public class TelegramBotHandler extends TelegramLongPollingBot {
 
         AnswerCallbackQuery answer = new AnswerCallbackQuery();
         answer.setCallbackQueryId(callbackQuery.getId());
-        try { execute(answer); } catch (TelegramApiException e) { e.printStackTrace(); }
+        try {
+            execute(answer);
+        } catch (TelegramApiException e) {
+            e.printStackTrace();
+        }
 
         Callback callback = Callback.from(callData);
-        if (callback == null) return;
+        if (callback == null) {
+            return;
+        }
 
-        // 1. Получаем текст от логики
+        // Обработка кнопки Бум-недели
+        if (callback == Callback.MENU_DIGEST) {
+            List<NewsItem> digestNews = dialogService.getDigestNews(session);
+            tgUi.sendMediaGroup(digestNews);
+            editMessageText(chatId, messageId, "🔥 Сводка «Бум недели» отправлена!", null);
+            return;
+        }
+
         String text = dialogService.processCallback(callData, session);
-
-        // 2. Определяем клавиатуру
         InlineKeyboardMarkup markup = getMarkupForCallback(session, callback);
 
-        // 3. Добавляем кнопку "Назад", если это не главное меню
         if (session.getPendingStep() != UserSession.PendingStep.NONE || callback == Callback.BACK) {
-            // Если это НЕ возврат в главное меню, добавляем кнопку
             if (!(callback == Callback.BACK && session.getPendingStep() == UserSession.PendingStep.NONE)) {
                 markup = addBackButton(markup);
             }
         }
 
-        // 4. Редактируем сообщение
         tgUi.editMessage(messageId, text, markup);
+    }
+
+    private void editMessageText(String chatId, Integer messageId, String text, InlineKeyboardMarkup keyboard) {
+        EditMessageText editMessage = new EditMessageText();
+        editMessage.setChatId(chatId);
+        editMessage.setMessageId(messageId);
+        editMessage.setText(text);
+        if (keyboard != null) {
+            editMessage.setReplyMarkup(keyboard);
+        }
+        try {
+            execute(editMessage);
+        } catch (TelegramApiException e) {
+            e.printStackTrace();
+        }
     }
 
     private InlineKeyboardMarkup getMarkupForCallback(UserSession session, Callback callback) {
         switch (callback) {
             case MENU_NEWS:
-                return createSourceMarkup(); // Показываем источники
+                return createSourceMarkup();
             case SOURCE_RIA:
             case SOURCE_INTERFAX:
             case SOURCE_LENTA:
-                return createFilterMarkup(); // Показываем фильтры
+                return createFilterMarkup();
             case FILTER_NONE:
             case FILTER_SENTIMENT:
             case MORE_NEWS:
-                return createOtherMarkup(); // Показываем "Ещё 5"
+                return createOtherMarkup();
             case BACK:
-                // Если мы на шаге фильтров — возвращаем к источникам
                 if (session.getPendingStep() == UserSession.PendingStep.WAITING_FILTER) {
                     return createSourceMarkup();
                 }
-                // Если мы на шаге источников — возвращаем в главное меню
                 return createMainMenuMarkup();
             case MENU_VICTORINA:
             case MENU_SEARCH:
             default:
-                return new InlineKeyboardMarkup();
+                return null;
         }
     }
 
@@ -159,18 +186,23 @@ public class TelegramBotHandler extends TelegramLongPollingBot {
         return newMarkup;
     }
 
-    // Клавиатуры
-
     private InlineKeyboardMarkup createMainMenuMarkup() {
         InlineKeyboardMarkup markup = new InlineKeyboardMarkup();
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+
         List<InlineKeyboardButton> row1 = new ArrayList<>();
         row1.add(createButton("📰 Новости", Callback.MENU_NEWS.data()));
         row1.add(createButton("🎮 Викторина", Callback.MENU_VICTORINA.data()));
+
         List<InlineKeyboardButton> row2 = new ArrayList<>();
         row2.add(createButton("🔎 Поиск", Callback.MENU_SEARCH.data()));
+
+        List<InlineKeyboardButton> row3 = new ArrayList<>();
+        row3.add(createButton("🔥 Бум недели", Callback.MENU_DIGEST.data()));
+
         rows.add(row1);
         rows.add(row2);
+        rows.add(row3);
         markup.setKeyboard(rows);
         return markup;
     }

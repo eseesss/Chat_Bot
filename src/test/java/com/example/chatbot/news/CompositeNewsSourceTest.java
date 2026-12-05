@@ -11,8 +11,8 @@ public class CompositeNewsSourceTest {
 
     @Test
     void fetchCombinesNewsFromAllSourcesTest() {
-        NewsItem item1 = new NewsItem("Новость 1", "Текст", "Source 1", "url1", LocalDateTime.now());
-        NewsItem item2 = new NewsItem("Новость 2", "Текст", "Source 2", "url2", LocalDateTime.now());
+        NewsItem item1 = new NewsItem("Новость 1", "Текст", "Source 1", "url1", LocalDateTime.now(), null, 0);
+        NewsItem item2 = new NewsItem("Новость 2", "Текст", "Source 2", "url2", LocalDateTime.now(), null, 0);
 
         NewsSource source1 = new FakeNewsSource(List.of(item1), "Source 1");
         NewsSource source2 = new FakeNewsSource(List.of(item2), "Source 2");

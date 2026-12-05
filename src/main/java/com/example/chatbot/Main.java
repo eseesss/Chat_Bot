@@ -4,6 +4,7 @@ import com.example.chatbot.logic.*;
 import com.example.chatbot.model.Question;
 import com.example.chatbot.news.NewsSource;
 import com.example.chatbot.news.NewsSourceFactory;
+import com.example.chatbot.news.VkNewsSource;
 import com.example.chatbot.questions.InMemoryQuestionRepository;
 import com.example.chatbot.questions.QuestionFactory;
 import com.example.chatbot.session.SessionManager;
@@ -27,7 +28,8 @@ public class Main {
         NewsBotService newsService = new NewsBotService(newsSource);
         SearchHelper searchHelper = new SearchHelper();
         LuceneSearchService luceneSearchService = new LuceneSearchService(searchHelper);
-        DialogService dialogService = new DialogService(repo, checker, newsService, factory, luceneSearchService);
+        DigestService digestService = new DigestService();
+        DialogService dialogService = new DialogService(repo, checker, newsService, factory, luceneSearchService, digestService);
         SessionManager sessionManager = new SessionManager();
 
         String mode = args.length > 0 ? args[0].toLowerCase() : "console";

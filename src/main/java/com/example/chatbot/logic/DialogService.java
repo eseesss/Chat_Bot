@@ -2,17 +2,11 @@ package com.example.chatbot.logic;
 
 import com.example.chatbot.model.NewsItem;
 import com.example.chatbot.model.Question;
-import com.example.chatbot.news.NewsFilter;
-import com.example.chatbot.news.NewsSource;
-import com.example.chatbot.news.NewsSourceFactory;
-import com.example.chatbot.news.NoFilter;
-import com.example.chatbot.news.SentimentFilter;
+import com.example.chatbot.news.*;
 import com.example.chatbot.questions.QuestionProvider;
 import com.example.chatbot.session.UserSession;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Collectors;
 
 public class DialogService {
 
@@ -23,17 +17,20 @@ public class DialogService {
     private final NewsBotService newsBotService;
     private final NewsSourceFactory newsSourceFactory;
     private final LuceneSearchService luceneSearchService;
+    private final DigestService digestService;
 
     public DialogService(QuestionProvider questionProvider,
                          AnswerChecker answerChecker,
                          NewsBotService newsBotService,
                          NewsSourceFactory newsSourceFactory,
-                         LuceneSearchService luceneSearchService) {
+                         LuceneSearchService luceneSearchService,
+                         DigestService digestService) {
         this.questionProvider = questionProvider;
         this.answerChecker = answerChecker;
         this.newsBotService = newsBotService;
         this.newsSourceFactory = newsSourceFactory;
         this.luceneSearchService = luceneSearchService;
+        this.digestService = digestService;
     }
 
     public String processInput(String input, UserSession session) {
@@ -96,6 +93,16 @@ public class DialogService {
 
         if (trimmed.equals("/more")) {
             return getMoreNews(session);
+        }
+
+        if (trimmed.equals("/digest")){
+            List<NewsItem> top = getDigestNews(session);
+            if (top.isEmpty()) return "Нет новостей для сводки";
+            StringBuilder sb = new StringBuilder("🔥 Бум-новости недели:\n\n");
+            for (NewsItem item : top) {
+                sb.append("🔹 ").append(item.title()).append("\n").append(item.url()).append("\n\n");
+            }
+            return sb.toString();
         }
 
         return processAnswer(trimmed, session);
@@ -233,6 +240,12 @@ public String handleBack(UserSession session) {
         return newsBotService.formatNewsForTelegram(nextPage);
     }
 
+    public List<NewsItem> getDigestNews(UserSession session){
+        VkNewsSource vkSource = new VkNewsSource();
+        List<NewsItem> vkNews = vkSource.fetch();
+
+        return digestService.getTop4News(vkNews);
+    }
     public String startDialog(UserSession session) {
         session.setStarted(true);
         String greeting = "Привет! Я бот-викторина. Напиши \\help, чтобы узнать правила.\n\n";
