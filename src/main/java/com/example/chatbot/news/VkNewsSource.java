@@ -40,37 +40,47 @@ public class VkNewsSource implements NewsSource {
 
             for (WallItem post : response.getItems()) {
                 int popularity = calculatePopularityScore(post);
-                String imageUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ac/No_image_available.svg/600px-No_image_available.svg.png";
-                if (post.getAttachments() != null && !post.getAttachments().isEmpty()) {
-                    for (var attachment : post.getAttachments()) {
-                        //  1. Пытаемся найти обычное фото
-                        if ("photo".equals(attachment.getType())) {
-                            var photo = attachment.getPhoto();
-                            if (photo != null && photo.getSizes() != null && !photo.getSizes().isEmpty()) {
-                                var sizes = photo.getSizes();
-                                imageUrl = sizes.get(sizes.size() - 1).getUrl().toString();
-                                break;
-                            }
-                        }
-                        // 2. Если фото нет, пытаемся найти картинку-превью у ССЫЛКИ
-                        if ("link".equals(attachment.getType())) {
-                            var link = attachment.getLink();
-                            if (link != null && link.getPhoto() != null && link.getPhoto().getSizes() != null && !link.getPhoto().getSizes().isEmpty()) {
-                                var sizes = link.getPhoto().getSizes();
-                                imageUrl = sizes.get(sizes.size() - 1).getUrl().toString();
-                                break;
-                            }
-                        }
-                    }
-                }
-
                 String text = post.getText() != null ? post.getText() : "";
                 String title = text.length() > 50 ? text.substring(0, 50) + "..." : text;
 
+                String imageUrl = null;
+
+                java.util.regex.Pattern pattern = java.util.regex.Pattern.compile("(https?://ria\\.ru/\\S+)");
+                java.util.regex.Matcher matcher = pattern.matcher(text);
+                String articleUrl = null;
+                if (matcher.find()) {
+                    articleUrl = matcher.group(1);
+                    articleUrl = articleUrl.replaceAll("[.,;!?]+$", "");
+                }
+
+                if (articleUrl != null) {
+                    try {
+                        org.jsoup.nodes.Document doc = org.jsoup.Jsoup.connect(articleUrl)
+                                .userAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
+                                .timeout(5000)
+                                .get();
+
+
+                        org.jsoup.nodes.Element imgElement = doc.selectFirst("img[itemprop=associatedMedia]");
+                        if (imgElement == null) {
+                            imgElement = doc.selectFirst(".article__image img");
+                        }
+
+                        if (imgElement != null) {
+                            imageUrl = imgElement.absUrl("src");
+                        }
+                    } catch (Exception e) {
+                        System.err.println("Не удалось спарсить картинку с " + articleUrl + ": " + e.getMessage());
+                    }
+                }
+
+                if (imageUrl == null || imageUrl.isEmpty()) {
+                    imageUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ac/No_image_available.svg/600px-No_image_available.svg.png";
+                }
                 result.add(new NewsItem(
                         title,
                         text,
-                        SOURCE_NAME, // Используем константу
+                        SOURCE_NAME,
                         "https://vk.com/wall" + RIA_GROUP_ID + "_" + post.getId(),
                         LocalDateTime.ofInstant(java.time.Instant.ofEpochSecond(post.getDate()), ZoneId.systemDefault()),
                         imageUrl,
