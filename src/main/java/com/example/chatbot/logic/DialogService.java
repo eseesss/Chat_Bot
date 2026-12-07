@@ -236,6 +236,11 @@ public String handleBack(UserSession session) {
         newsBotService.setNewsSource(selectedSource);
 
         List<NewsItem> newsList = newsBotService.getLatestNews();
+
+        NewsFilter filter = session.getCurrentFilter(); // Получаем фильтр из сессии
+        if (filter != null) {
+            newsList = filter.filter(newsList); // Применяем фильтр
+        }
         session.setCurrentNewsFeed(newsList);
         // Пользователь выбрал новый источник — показываем новости с начала,
         // поэтому сбрасываем смещение, чтобы пагинация "Ещё 5" не продолжила старый список.

@@ -18,17 +18,14 @@ public class LuceneSentimentAnalyzer implements SentimentAnalyzer {
     @Override
     public boolean isNegative(String text) {
         if (text == null || text.isBlank()) return false;
-        try (TokenStream ts = analyzer.tokenStream("text", new StringReader(text))) {
-            CharTermAttribute term = ts.addAttribute(CharTermAttribute.class);
-            ts.reset();
-            while (ts.incrementToken()) {
-                String stem = term.toString();
-                if (negativeStems.contains(stem)) {
-                    return true;
-                }
+
+        String lowerText = text.toLowerCase();
+
+        for (String stem : negativeStems) {
+            String cleanStem = stem.trim().toLowerCase();
+            if (lowerText.contains(cleanStem)) {
+                return true;
             }
-            ts.end();
-        } catch (IOException e) {
         }
         return false;
     }
