@@ -6,7 +6,14 @@ import com.example.chatbot.news.*;
 import com.example.chatbot.questions.QuestionProvider;
 import com.example.chatbot.session.UserSession;
 
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 public class DialogService {
 
@@ -18,6 +25,7 @@ public class DialogService {
     private final NewsSourceFactory newsSourceFactory;
     private final LuceneSearchService luceneSearchService;
     private final DigestService digestService;
+    private final SentimentAnalyzer sentimentAnalyzer;
 
     public DialogService(QuestionProvider questionProvider,
                          AnswerChecker answerChecker,
@@ -25,6 +33,17 @@ public class DialogService {
                          NewsSourceFactory newsSourceFactory,
                          LuceneSearchService luceneSearchService,
                          DigestService digestService) {
+        Set<String> stems = new HashSet<>();
+        try (InputStream is = getClass().getResourceAsStream("/sentiment/negative-stems.txt")) {
+            if (is != null) {
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
+                    stems = reader.lines().collect(Collectors.toSet());
+                }
+            }
+        } catch (Exception e) {
+            System.out.println("Ошибка загрузки словаря: " + e.getMessage());
+        }
+        this.sentimentAnalyzer = new LuceneSentimentAnalyzer(stems);
         this.questionProvider = questionProvider;
         this.answerChecker = answerChecker;
         this.newsBotService = newsBotService;
@@ -185,7 +204,7 @@ public String handleBack(UserSession session) {
             return "Ответьте да или нет:";
         }
 
-        session.setCurrentFilter(enabled ? new SentimentFilter() : new NoFilter());
+        session.setCurrentFilter(enabled ? new SentimentFilter(this.sentimentAnalyzer) : new NoFilter());
         session.setPendingStep(UserSession.PendingStep.VIEWING_NEWS);
 
         String newsText = getNewsForSource(session.getCurrentSource(), session);
@@ -200,7 +219,7 @@ public String handleBack(UserSession session) {
     }
 
     public String applyFilter(boolean sentimentEnabled, UserSession session) {
-        NewsFilter filter = sentimentEnabled ? new SentimentFilter() : new NoFilter();
+        NewsFilter filter = sentimentEnabled ? new SentimentFilter(this.sentimentAnalyzer) : new NoFilter();
         session.setCurrentFilter(filter);
         session.setPendingStep(UserSession.PendingStep.VIEWING_NEWS);
 
