@@ -72,13 +72,19 @@ public class Main {
 
             HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
 
-            // На любой запрос отвечает 200 OK
             server.createContext("/", exchange -> {
+                String method = exchange.getRequestMethod();
                 String response = "Bot is alive";
-                exchange.sendResponseHeaders(200, response.getBytes().length);
-                try (OutputStream os = exchange.getResponseBody()) {
-                    os.write(response.getBytes());
+
+                if ("HEAD".equals(method)) {
+                    exchange.sendResponseHeaders(200, -1);
+                } else {
+                    exchange.sendResponseHeaders(200, response.getBytes().length);
+                    try (OutputStream os = exchange.getResponseBody()) {
+                        os.write(response.getBytes());
+                    }
                 }
+                exchange.close();
             });
 
             server.setExecutor(null);
