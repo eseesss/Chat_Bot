@@ -37,7 +37,11 @@ public class DialogService {
         try (InputStream is = getClass().getResourceAsStream("/sentiment/negative-stems.txt")) {
             if (is != null) {
                 try (BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
-                    stems = reader.lines().collect(Collectors.toSet());
+                    stems = reader.lines()
+                            .map(String::trim)
+                            .filter(s -> !s.isEmpty())
+                            .map(String::toLowerCase)
+                            .collect(Collectors.toSet());
                 }
             }
         } catch (Exception e) {
@@ -236,6 +240,11 @@ public String handleBack(UserSession session) {
         newsBotService.setNewsSource(selectedSource);
 
         List<NewsItem> newsList = newsBotService.getLatestNews();
+
+        NewsFilter filter = session.getCurrentFilter(); // Получаем фильтр из сессии
+        if (filter != null) {
+            newsList = filter.filter(newsList); // Применяем фильтр
+        }
         session.setCurrentNewsFeed(newsList);
         // Пользователь выбрал новый источник — показываем новости с начала,
         // поэтому сбрасываем смещение, чтобы пагинация "Ещё 5" не продолжила старый список.
