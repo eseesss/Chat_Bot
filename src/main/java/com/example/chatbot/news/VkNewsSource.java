@@ -20,6 +20,9 @@ public class VkNewsSource implements NewsSource {
     private static final int APP_ID = Integer.parseInt(System.getenv("VK_APP_ID"));
     private static final long RIA_GROUP_ID = -15755094L;
 
+    private static final int MAX_TITLE_LENGTH = 250;
+    private static final int MAX_TEXT_LENGTH = 220;
+    private static final int MIN_SPACE_SEARCH_LENGTH = 100;
     // Имя источника теперь константа класса
     private static final String SOURCE_NAME = "РИА Новости (ВК)";
 
@@ -57,11 +60,11 @@ public class VkNewsSource implements NewsSource {
                 }
 
                 String title;
-                if (cutIndex > 0 && cutIndex <= 250) {
+                if (cutIndex > 0 && cutIndex <= MAX_TITLE_LENGTH) {
                     title = cleanText.substring(0, cutIndex).trim();
-                } else if (cleanText.length() > 220) {
-                    int lastSpace = cleanText.lastIndexOf(' ', 220);
-                    title = (lastSpace > 100 ? cleanText.substring(0, lastSpace) : cleanText.substring(0, 220)) + "...";
+                } else if (cleanText.length() > MAX_TEXT_LENGTH) {
+                    int lastSpace = cleanText.lastIndexOf(' ', MAX_TEXT_LENGTH);
+                    title = (lastSpace > MIN_SPACE_SEARCH_LENGTH ? cleanText.substring(0, lastSpace) : cleanText.substring(0, MAX_TEXT_LENGTH)) + "...";
                 } else {
                     title = cleanText;
                 }
