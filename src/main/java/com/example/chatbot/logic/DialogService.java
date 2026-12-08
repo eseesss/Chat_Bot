@@ -37,7 +37,11 @@ public class DialogService {
         try (InputStream is = getClass().getResourceAsStream("/sentiment/negative-stems.txt")) {
             if (is != null) {
                 try (BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
-                    stems = reader.lines().collect(Collectors.toSet());
+                    stems = reader.lines()
+                            .map(String::trim)
+                            .filter(s -> !s.isEmpty())
+                            .map(String::toLowerCase)
+                            .collect(Collectors.toSet());
                 }
             }
         } catch (Exception e) {
