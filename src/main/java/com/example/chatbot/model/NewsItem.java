@@ -7,6 +7,8 @@ public record NewsItem(
         String text,
         String source,
         String url,
-        LocalDateTime published
+        LocalDateTime published,
+        String imageUrl,
+        int popularity
 ) {
 }

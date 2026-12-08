@@ -74,7 +74,9 @@ public class LuceneSearchService {
                         doc.get("text"),
                         "Lucene",
                         doc.get("url"),
-                        LocalDateTime.now()
+                        LocalDateTime.now(),
+                        null,
+                        0
                 ));
             }
             reader.close();

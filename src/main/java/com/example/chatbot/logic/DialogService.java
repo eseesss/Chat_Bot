@@ -2,16 +2,17 @@ package com.example.chatbot.logic;
 
 import com.example.chatbot.model.NewsItem;
 import com.example.chatbot.model.Question;
-import com.example.chatbot.news.NewsFilter;
-import com.example.chatbot.news.NewsSource;
-import com.example.chatbot.news.NewsSourceFactory;
-import com.example.chatbot.news.NoFilter;
-import com.example.chatbot.news.SentimentFilter;
+import com.example.chatbot.news.*;
 import com.example.chatbot.questions.QuestionProvider;
 import com.example.chatbot.session.UserSession;
 
-import java.util.ArrayList;
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 public class DialogService {
@@ -23,17 +24,36 @@ public class DialogService {
     private final NewsBotService newsBotService;
     private final NewsSourceFactory newsSourceFactory;
     private final LuceneSearchService luceneSearchService;
+    private final DigestService digestService;
+    private final SentimentAnalyzer sentimentAnalyzer;
 
     public DialogService(QuestionProvider questionProvider,
                          AnswerChecker answerChecker,
                          NewsBotService newsBotService,
                          NewsSourceFactory newsSourceFactory,
-                         LuceneSearchService luceneSearchService) {
+                         LuceneSearchService luceneSearchService,
+                         DigestService digestService) {
+        Set<String> stems = new HashSet<>();
+        try (InputStream is = getClass().getResourceAsStream("/sentiment/negative-stems.txt")) {
+            if (is != null) {
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
+                    stems = reader.lines()
+                            .map(String::trim)
+                            .filter(s -> !s.isEmpty())
+                            .map(String::toLowerCase)
+                            .collect(Collectors.toSet());
+                }
+            }
+        } catch (Exception e) {
+            System.out.println("Ошибка загрузки словаря: " + e.getMessage());
+        }
+        this.sentimentAnalyzer = new LuceneSentimentAnalyzer(stems);
         this.questionProvider = questionProvider;
         this.answerChecker = answerChecker;
         this.newsBotService = newsBotService;
         this.newsSourceFactory = newsSourceFactory;
         this.luceneSearchService = luceneSearchService;
+        this.digestService = digestService;
     }
 
     public String processInput(String input, UserSession session) {
@@ -96,6 +116,16 @@ public class DialogService {
 
         if (trimmed.equals("/more")) {
             return getMoreNews(session);
+        }
+
+        if (trimmed.equals("/digest")){
+            List<NewsItem> top = getDigestNews(session);
+            if (top.isEmpty()) return "Нет новостей для сводки";
+            StringBuilder sb = new StringBuilder("🔥 Бум-новости недели:\n\n");
+            for (NewsItem item : top) {
+                sb.append("🔹 ").append(item.title()).append("\n").append(item.url()).append("\n\n");
+            }
+            return sb.toString();
         }
 
         return processAnswer(trimmed, session);
@@ -178,7 +208,7 @@ public String handleBack(UserSession session) {
             return "Ответьте да или нет:";
         }
 
-        session.setCurrentFilter(enabled ? new SentimentFilter() : new NoFilter());
+        session.setCurrentFilter(enabled ? new SentimentFilter(this.sentimentAnalyzer) : new NoFilter());
         session.setPendingStep(UserSession.PendingStep.VIEWING_NEWS);
 
         String newsText = getNewsForSource(session.getCurrentSource(), session);
@@ -193,7 +223,7 @@ public String handleBack(UserSession session) {
     }
 
     public String applyFilter(boolean sentimentEnabled, UserSession session) {
-        NewsFilter filter = sentimentEnabled ? new SentimentFilter() : new NoFilter();
+        NewsFilter filter = sentimentEnabled ? new SentimentFilter(this.sentimentAnalyzer) : new NoFilter();
         session.setCurrentFilter(filter);
         session.setPendingStep(UserSession.PendingStep.VIEWING_NEWS);
 
@@ -210,6 +240,11 @@ public String handleBack(UserSession session) {
         newsBotService.setNewsSource(selectedSource);
 
         List<NewsItem> newsList = newsBotService.getLatestNews();
+
+        NewsFilter filter = session.getCurrentFilter(); // Получаем фильтр из сессии
+        if (filter != null) {
+            newsList = filter.filter(newsList); // Применяем фильтр
+        }
         session.setCurrentNewsFeed(newsList);
         // Пользователь выбрал новый источник — показываем новости с начала,
         // поэтому сбрасываем смещение, чтобы пагинация "Ещё 5" не продолжила старый список.
@@ -233,6 +268,12 @@ public String handleBack(UserSession session) {
         return newsBotService.formatNewsForTelegram(nextPage);
     }
 
+    public List<NewsItem> getDigestNews(UserSession session){
+        VkNewsSource vkSource = new VkNewsSource();
+        List<NewsItem> vkNews = vkSource.fetch();
+
+        return digestService.getTop4News(vkNews);
+    }
     public String startDialog(UserSession session) {
         session.setStarted(true);
         String greeting = "Привет! Я бот-викторина. Напиши \\help, чтобы узнать правила.\n\n";

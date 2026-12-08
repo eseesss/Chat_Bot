@@ -13,8 +13,8 @@ public class FakeNewsSourceTest {
 
     @Test
     void fetchReturnsGivenNewsTest() {
-        NewsItem item1 = new NewsItem("Заголовок 1", "Текст 1", "e1.ru", "url1", date);
-        NewsItem item2 = new NewsItem("Заголовок 2", "Текст 2", "e1.ru", "url2", date);
+        NewsItem item1 = new NewsItem("Заголовок 1", "Текст 1", "e1.ru", "url1", date, null, 0);
+        NewsItem item2 = new NewsItem("Заголовок 2", "Текст 2", "e1.ru", "url2", date, null, 0);
 
         FakeNewsSource source = new FakeNewsSource(List.of(item1, item2), "Fake");
 

@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
 class SentimentFilterTest {
 
@@ -15,12 +16,16 @@ class SentimentFilterTest {
     //запускается перед каждым тестом, чтобы создать чистый объект фильтра
     @BeforeEach
     void setUp() {
-        filter = new SentimentFilter();
+        SentimentAnalyzer fakeAnalyzer = text -> {
+            String lower = text.toLowerCase();
+            return lower.contains("война") || lower.contains("авария") || lower.contains("кризис");
+        };
+        filter = new SentimentFilter(fakeAnalyzer);
     }
 
     // Вспомогательный метод, чтобы не писать new NewsItem(...) 10 раз
     private NewsItem createNews(String title, String text) {
-        return new NewsItem(title, text, "TestSource", "http://test.com", LocalDateTime.now());
+        return new NewsItem(title, text, "TestSource", "http://test.com", LocalDateTime.now(), null, 0);
     }
 
     @Test
