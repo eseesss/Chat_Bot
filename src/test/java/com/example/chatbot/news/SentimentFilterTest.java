@@ -16,8 +16,10 @@ class SentimentFilterTest {
     //запускается перед каждым тестом, чтобы создать чистый объект фильтра
     @BeforeEach
     void setUp() {
-        Set<String> fakeStems = Set.of("войн", "авари", "кризис");
-        SentimentAnalyzer fakeAnalyzer = new LuceneSentimentAnalyzer(fakeStems);
+        SentimentAnalyzer fakeAnalyzer = text -> {
+            String lower = text.toLowerCase();
+            return lower.contains("война") || lower.contains("авария") || lower.contains("кризис");
+        };
         filter = new SentimentFilter(fakeAnalyzer);
     }
 
