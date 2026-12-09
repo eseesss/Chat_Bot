@@ -79,11 +79,11 @@ public class TelegramUserInterface implements UserInterface {
         List<InputMedia> mediaList = new ArrayList<>();
         showMessage("⏳ Формирую «Бум-неделю»...");
 
-        // 1. Первый цикл: только подготовка картинок для альбома
+        // только подготовка картинок для альбома
         for (int i = 0; i < newsList.size(); i++) {
             NewsItem news = newsList.get(i);
 
-            // ПРИОРИТЕТ 1: Пытаемся взять реальное фото из ВК
+            // Пытаемся взять реальное фото из ВК
             if (news.imageUrl() != null && !news.imageUrl().isBlank()) {
                 InputMediaPhoto media = new InputMediaPhoto(news.imageUrl());
                 if (i == 0) {
@@ -91,7 +91,7 @@ public class TelegramUserInterface implements UserInterface {
                 }
                 mediaList.add(media);
             }
-            // ПРИОРИТЕТ 2: Если фото нет, рисуем карточку через Java (AWT)
+            //Если фото нет, рисуем карточку через Java (AWT)
             else {
                 try {
                     byte[] imageBytes = stabilityImageService.generateImage(news.title());
@@ -118,7 +118,7 @@ public class TelegramUserInterface implements UserInterface {
             }
         }
 
-        // 2. Второй цикл: формирование сетки кнопок 2x2 + кнопка «Назад»
+        // формирование сетки кнопок 2x2 + кнопка «Назад»
         List<List<InlineKeyboardButton>> buttonRows = new ArrayList<>();
         List<InlineKeyboardButton> currentRow = new ArrayList<>();
         String[] numberEmojis = {"1️⃣", "2️⃣", "3️⃣", "4️⃣"};

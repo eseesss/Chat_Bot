@@ -31,7 +31,8 @@ public class TelegramBotHandler extends TelegramLongPollingBot {
         FILTER_NONE("filter_none"),
         FILTER_SENTIMENT("filter_sentiment"),
         BACK("universal_back"),
-        MENU_DIGEST("menu_digest");
+        MENU_DIGEST("menu_digest"),
+        EXPLAIN_NEWS("explain_news");
 
         private final String data;
 
@@ -83,11 +84,15 @@ public class TelegramBotHandler extends TelegramLongPollingBot {
             tgUi.sendMessageWithKeyboard(dialogService.getMainMenuText(), createMainMenuMarkup());
             return;
         }
-
+        boolean isSearch = text.startsWith("/search ") || session.getPendingStep() == UserSession.PendingStep.WAITING_SEARCH;
         String response = dialogService.processInput(text, session);
 
         if (session.isStarted() && session.getPendingStep() == UserSession.PendingStep.NONE) {
             tgUi.showMessage(response);
+            return;
+        }
+        if (isSearch) {
+            tgUi.sendMessageWithKeyboard(response, createSearchMarkup());
             return;
         }
 
@@ -123,7 +128,11 @@ public class TelegramBotHandler extends TelegramLongPollingBot {
             editMessageText(chatId, messageId, "🔥 Сводка «Бум недели» отправлена!", null);
             return;
         }
-
+        if (callback == Callback.EXPLAIN_NEWS) {
+            String promptText = dialogService.processCallback(callData, session);
+            tgUi.sendMessageWithKeyboard(promptText, addBackButton(new InlineKeyboardMarkup()));
+            return;
+        }
         String text = dialogService.processCallback(callData, session);
         InlineKeyboardMarkup markup = getMarkupForCallback(session, callback);
 
@@ -196,7 +205,6 @@ public class TelegramBotHandler extends TelegramLongPollingBot {
 
         List<InlineKeyboardButton> row2 = new ArrayList<>();
         row2.add(createButton("🔎 Поиск", Callback.MENU_SEARCH.data()));
-
         List<InlineKeyboardButton> row3 = new ArrayList<>();
         row3.add(createButton("🔥 Бум недели", Callback.MENU_DIGEST.data()));
 
@@ -236,6 +244,24 @@ public class TelegramBotHandler extends TelegramLongPollingBot {
         List<InlineKeyboardButton> row = new ArrayList<>();
         row.add(createButton("Ещё 5", Callback.MORE_NEWS.data()));
         rows.add(row);
+        List<InlineKeyboardButton> row2 = new ArrayList<>();
+        row2.add(createButton("🤖 Объяснить новости", Callback.EXPLAIN_NEWS.data()));
+        rows.add(row2);
+        markup.setKeyboard(rows);
+        return markup;
+    }
+    private InlineKeyboardMarkup createSearchMarkup() {
+        InlineKeyboardMarkup markup = new InlineKeyboardMarkup();
+        List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+
+        List<InlineKeyboardButton> row1 = new ArrayList<>();
+        row1.add(createButton("🤖 Спросить ИИ", Callback.EXPLAIN_NEWS.data()));
+        rows.add(row1);
+
+        List<InlineKeyboardButton> row2 = new ArrayList<>();
+        row2.add(createButton("⬅️ Назад", Callback.BACK.data()));
+        rows.add(row2);
+
         markup.setKeyboard(rows);
         return markup;
     }

@@ -15,7 +15,8 @@ public class UserSession {
         WAITING_SOURCE,
         WAITING_FILTER,
         WAITING_SEARCH,
-        VIEWING_NEWS
+        VIEWING_NEWS,
+        WAITING_AI
     }
 
     private final String chatId;
@@ -29,7 +30,7 @@ public class UserSession {
 
     private List<NewsItem> currentNewsFeed = new ArrayList<>();
     private int currentNewsOffset = 0;
-    private String currentSource = "source_ria";
+    private String currentSource = "source_lenta";
 
     //текущий шаг сценария (NONE по умолчанию)
     private PendingStep pendingStep = PendingStep.NONE;
@@ -112,5 +113,14 @@ public class UserSession {
 
     public void setPendingStep(PendingStep pendingStep) {
         this.pendingStep = pendingStep;
+    }
+    private List<NewsItem> lastViewedNews = new ArrayList<>();
+
+    public List<NewsItem> getLastViewedNews() {
+        return lastViewedNews;
+    }
+
+    public void setLastViewedNews(List<NewsItem> news) {
+        this.lastViewedNews = news;
     }
 }

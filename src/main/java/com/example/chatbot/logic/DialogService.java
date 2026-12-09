@@ -26,13 +26,15 @@ public class DialogService {
     private final LuceneSearchService luceneSearchService;
     private final DigestService digestService;
     private final SentimentAnalyzer sentimentAnalyzer;
+    private final AiService aiService;
 
     public DialogService(QuestionProvider questionProvider,
                          AnswerChecker answerChecker,
                          NewsBotService newsBotService,
                          NewsSourceFactory newsSourceFactory,
                          LuceneSearchService luceneSearchService,
-                         DigestService digestService) {
+                         DigestService digestService,
+                         AiService aiService) {
         Set<String> stems = new HashSet<>();
         try (InputStream is = getClass().getResourceAsStream("/sentiment/negative-stems.txt")) {
             if (is != null) {
@@ -54,6 +56,7 @@ public class DialogService {
         this.newsSourceFactory = newsSourceFactory;
         this.luceneSearchService = luceneSearchService;
         this.digestService = digestService;
+        this.aiService = aiService;
     }
 
     public String processInput(String input, UserSession session) {
@@ -88,6 +91,22 @@ public class DialogService {
         if (session.getPendingStep() == UserSession.PendingStep.WAITING_SEARCH) {
             session.setPendingStep(UserSession.PendingStep.NONE);
             return searchNews(trimmed, session);
+        }
+
+        if (session.getPendingStep() == UserSession.PendingStep.WAITING_AI) {
+            session.setPendingStep(UserSession.PendingStep.NONE);
+            String prompt = trimmed;
+            try {
+                int newsNumber = Integer.parseInt(trimmed) - 1;
+                List<NewsItem> lastNews = session.getLastViewedNews();
+
+                if (lastNews != null && newsNumber >= 0 && newsNumber < lastNews.size()) {
+                    NewsItem selectedNews = lastNews.get(newsNumber);
+                    prompt = "Объясни суть этой новости: " + selectedNews.title() + ". " + selectedNews.text();
+                }
+            } catch (NumberFormatException e) {
+            }
+            return aiService.explainNews(prompt, session.getLastViewedNews());
         }
 
         if (trimmed.equals("/start") || trimmed.equals("/help")) {
@@ -154,6 +173,24 @@ public String processCallback(String callbackData, UserSession session) {
             return getMoreNews(session);
         case "universal_back":
             return handleBack(session);
+        case "explain_news":
+            session.setPendingStep(UserSession.PendingStep.WAITING_AI);
+            List<NewsItem> lastNews = session.getLastViewedNews();
+            StringBuilder promptText = new StringBuilder("Выберите новость для объяснения:\n\n");
+
+            if (lastNews != null && !lastNews.isEmpty()) {
+                int limit = Math.min(5, lastNews.size());
+                for (int i = 0; i < limit; i++) {
+                    String title = lastNews.get(i).title();
+                    if (title.length() > 40) {
+                        title = title.substring(0, 37) + "...";
+                    }
+                    promptText.append(i + 1).append(". ").append(title).append("\n");
+                }
+            } else {
+                promptText.append("Нет загруженных новостей.\n");
+            }
+            return promptText.toString();
         default:
             return "Неизвестная команда.";
     }
@@ -246,6 +283,7 @@ public String handleBack(UserSession session) {
             newsList = filter.filter(newsList); // Применяем фильтр
         }
         session.setCurrentNewsFeed(newsList);
+        session.setLastViewedNews(newsList);
         // Пользователь выбрал новый источник — показываем новости с начала,
         // поэтому сбрасываем смещение, чтобы пагинация "Ещё 5" не продолжила старый список.
         session.setCurrentNewsOffset(0);
@@ -326,9 +364,7 @@ public String handleBack(UserSession session) {
             getNewsForSource(session.getCurrentSource(), session);
             feed = session.getCurrentNewsFeed();
         }
-        System.out.println("=== ПОИСК: ищем [" + keyword + "], новостей в сессии: " + (feed != null ? feed.size() : 0));
         List<NewsItem> foundNews = luceneSearchService.search(keyword);
-        System.out.println("=== LUCENE НАШЕЛ: " + foundNews.size());
         if (foundNews.isEmpty()){
             return "По запросу «" + keyword + "» ничего не найдено.";
         }
