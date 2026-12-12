@@ -31,7 +31,8 @@ public class TelegramBotHandler extends TelegramLongPollingBot {
         FILTER_NONE("filter_none"),
         FILTER_SENTIMENT("filter_sentiment"),
         BACK("universal_back"),
-        MENU_DIGEST("menu_digest");
+        MENU_DIGEST("menu_digest"),
+        EXPLAIN_NEWS("explain_news");
 
         private final String data;
 
@@ -80,19 +81,36 @@ public class TelegramBotHandler extends TelegramLongPollingBot {
         if (text.equals("/start")) {
             session.setPendingStep(UserSession.PendingStep.NONE);
             session.setStarted(false);
-            tgUi.sendMessageWithKeyboard(dialogService.getMainMenuText(), createMainMenuMarkup());
+            tgUi.sendMessageWithKeyboard(dialogService.getMainMenuText(), createStartFilterMarkup());
             return;
         }
-
+        boolean isSearch = text.startsWith("/search ") || session.getPendingStep() == UserSession.PendingStep.WAITING_SEARCH;
         String response = dialogService.processInput(text, session);
 
         if (session.isStarted() && session.getPendingStep() == UserSession.PendingStep.NONE) {
             tgUi.showMessage(response);
             return;
         }
+        if (isSearch) {
+            tgUi.sendMessageWithKeyboard(response, createSearchMarkup());
+            return;
+        }
 
         InlineKeyboardMarkup markup = addBackButton(new InlineKeyboardMarkup());
         tgUi.sendMessageWithKeyboard(response, markup);
+    }
+
+    private InlineKeyboardMarkup createStartFilterMarkup() {
+        InlineKeyboardMarkup markup = new InlineKeyboardMarkup();
+        List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+
+        List<InlineKeyboardButton> row1 = new ArrayList<>();
+        row1.add(createButton("🌿 Только хорошие", Callback.FILTER_SENTIMENT.data()));
+        row1.add(createButton("🌍 Все новости", Callback.FILTER_NONE.data()));
+        rows.add(row1);
+
+        markup.setKeyboard(rows);
+        return markup;
     }
 
     private void handleCallback(Update update) {
@@ -124,16 +142,43 @@ public class TelegramBotHandler extends TelegramLongPollingBot {
             return;
         }
 
+        // Обработка кнопки "Спросить ИИ"
+        if (callback == Callback.EXPLAIN_NEWS) {
+            String promptText = dialogService.processCallback(callData, session);
+            tgUi.sendMessageWithKeyboard(promptText, addBackButton(new InlineKeyboardMarkup()));
+            return;
+        }
+
+        // --- ИСПРАВЛЕНО: Обработка кнопки "Назад" ---
+        if (callback == Callback.BACK) {
+            String text = dialogService.handleBack(session);
+            InlineKeyboardMarkup markup = getMarkupForCallback(session, Callback.BACK);
+
+            // Отправляем НОВОЕ сообщение, чтобы избежать ошибки "message is not modified"
+            tgUi.sendMessageWithKeyboard(text, markup);
+            return;
+        }
+
+        // Общая обработка остальных кнопок
         String text = dialogService.processCallback(callData, session);
         InlineKeyboardMarkup markup = getMarkupForCallback(session, callback);
 
-        if (session.getPendingStep() != UserSession.PendingStep.NONE || callback == Callback.BACK) {
-            if (!(callback == Callback.BACK && session.getPendingStep() == UserSession.PendingStep.NONE)) {
-                markup = addBackButton(markup);
-            }
+        // Если это была кнопка фильтра — показываем главное меню
+        if (callback == Callback.FILTER_SENTIMENT || callback == Callback.FILTER_NONE) {
+            markup = createMainMenuMarkup();
         }
 
-        tgUi.editMessage(messageId, text, markup);
+        // Добавляем кнопку "Назад" только если её еще нет и шаг не NONE
+        if (session.getPendingStep() != UserSession.PendingStep.NONE) {
+            markup = addBackButton(markup);
+        }
+
+        // Пытаемся отредактировать сообщение, но если не получилось — отправляем новое
+        try {
+            tgUi.editMessage(messageId, text, markup);
+        } catch (Exception e) {
+            tgUi.sendMessageWithKeyboard(text, markup);
+        }
     }
 
     private void editMessageText(String chatId, Integer messageId, String text, InlineKeyboardMarkup keyboard) {
@@ -158,16 +203,21 @@ public class TelegramBotHandler extends TelegramLongPollingBot {
             case SOURCE_RIA:
             case SOURCE_INTERFAX:
             case SOURCE_LENTA:
-                return createFilterMarkup();
+                return createOtherMarkup();
             case FILTER_NONE:
             case FILTER_SENTIMENT:
             case MORE_NEWS:
                 return createOtherMarkup();
             case BACK:
-                if (session.getPendingStep() == UserSession.PendingStep.WAITING_FILTER) {
-                    return createSourceMarkup();
+                // Если мы вернулись в главное меню, показываем выбор фильтра
+                if (session.getPendingStep() == UserSession.PendingStep.NONE) {
+                    return createStartFilterMarkup();
                 }
-                return createMainMenuMarkup();
+                // Если мы на шаге источника, показываем главное меню
+                if (session.getPendingStep() == UserSession.PendingStep.WAITING_SOURCE) {
+                    return createMainMenuMarkup();
+                }
+                return createOtherMarkup();
             case MENU_VICTORINA:
             case MENU_SEARCH:
             default:
@@ -196,7 +246,6 @@ public class TelegramBotHandler extends TelegramLongPollingBot {
 
         List<InlineKeyboardButton> row2 = new ArrayList<>();
         row2.add(createButton("🔎 Поиск", Callback.MENU_SEARCH.data()));
-
         List<InlineKeyboardButton> row3 = new ArrayList<>();
         row3.add(createButton("🔥 Бум недели", Callback.MENU_DIGEST.data()));
 
@@ -236,6 +285,25 @@ public class TelegramBotHandler extends TelegramLongPollingBot {
         List<InlineKeyboardButton> row = new ArrayList<>();
         row.add(createButton("Ещё 5", Callback.MORE_NEWS.data()));
         rows.add(row);
+        List<InlineKeyboardButton> row2 = new ArrayList<>();
+        row2.add(createButton("🤖 Объяснить новости", Callback.EXPLAIN_NEWS.data()));
+        rows.add(row2);
+        markup.setKeyboard(rows);
+        return markup;
+    }
+
+    private InlineKeyboardMarkup createSearchMarkup() {
+        InlineKeyboardMarkup markup = new InlineKeyboardMarkup();
+        List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+
+        List<InlineKeyboardButton> row1 = new ArrayList<>();
+        row1.add(createButton("🤖 Спросить ИИ", Callback.EXPLAIN_NEWS.data()));
+        rows.add(row1);
+
+        List<InlineKeyboardButton> row2 = new ArrayList<>();
+        row2.add(createButton("⬅️ Назад", Callback.BACK.data()));
+        rows.add(row2);
+
         markup.setKeyboard(rows);
         return markup;
     }
