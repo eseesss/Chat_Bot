@@ -79,46 +79,43 @@ public class TelegramUserInterface implements UserInterface {
         List<InputMedia> mediaList = new ArrayList<>();
         showMessage("⏳ Формирую «Бум-неделю»...");
 
-        // только подготовка картинок для альбома
+        // 1. Подготовка картинок
         for (int i = 0; i < newsList.size(); i++) {
             NewsItem news = newsList.get(i);
 
-            // Пытаемся взять реальное фото из ВК
+            // Если есть реальное фото из ВК — берем его
             if (news.imageUrl() != null && !news.imageUrl().isBlank()) {
                 InputMediaPhoto media = new InputMediaPhoto(news.imageUrl());
-                if (i == 0) {
-                    media.setCaption("🔥 Бум-новости недели (Топ-4):");
-                }
+                if (i == 0) media.setCaption("🔥 Бум-новости недели (Топ-4):");
                 mediaList.add(media);
             }
-            //Если фото нет, рисуем карточку через Java (AWT)
+            // Если фото нет — рисуем карточку через Java (AWT)
             else {
                 try {
                     byte[] imageBytes = stabilityImageService.generateImage(news.title());
-
                     InputMediaPhoto media = new InputMediaPhoto();
                     media.setMedia(new ByteArrayInputStream(imageBytes), "ai_news_" + i + ".jpg");
-
-                    if (i == 0) {
-                        media.setCaption("🔥 Бум-новости недели (Топ-4):\n🖼 Иллюстрации подобраны автоматически");
-                    }
+                    if (i == 0) media.setCaption("🔥 Бум-новости недели (Топ-4):\n🖼 Иллюстрации подобраны автоматически");
                     mediaList.add(media);
-
                 } catch (Exception e) {
-                    // Если карточка не нарисовалась (ошибка памяти или шрифтов), ставим заглушку
-                    System.err.println("Не удалось сгенерировать карточку для новости #" + i + ": " + e.getMessage());
+                    // Если карточка не нарисовалась, ставим заглушку
+                    System.err.println("Ошибка генерации карточки: " + e.getMessage());
                     String fallbackUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ac/No_image_available.svg/600px-No_image_available.svg.png";
-
                     InputMediaPhoto media = new InputMediaPhoto(fallbackUrl);
-                    if (i == 0) {
-                        media.setCaption("🔥 Бум-новости недели (Топ-4):");
-                    }
+                    if (i == 0) media.setCaption("🔥 Бум-новости недели (Топ-4):");
                     mediaList.add(media);
                 }
             }
         }
 
-        // формирование сетки кнопок 2x2 + кнопка «Назад»
+        // --- ПРОВЕРКА НА ПУСТОТУ ---
+        if (mediaList.isEmpty()) {
+            showMessage("Не удалось подготовить картинки для сводки.");
+            return;
+        }
+        // ---------------------------
+
+        // 2. Формирование сетки кнопок 2x2 + кнопка «Назад»
         List<List<InlineKeyboardButton>> buttonRows = new ArrayList<>();
         List<InlineKeyboardButton> currentRow = new ArrayList<>();
         String[] numberEmojis = {"1️⃣", "2️⃣", "3️⃣", "4️⃣"};
@@ -150,6 +147,7 @@ public class TelegramUserInterface implements UserInterface {
         backRow.add(backButton);
         buttonRows.add(backRow);
 
+        // 3. Отправка
         SendMediaGroup sendMediaGroup = new SendMediaGroup(chatId, mediaList);
         try {
             bot.execute(sendMediaGroup);

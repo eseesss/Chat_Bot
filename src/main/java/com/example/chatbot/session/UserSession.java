@@ -123,4 +123,9 @@ public class UserSession {
     public void setLastViewedNews(List<NewsItem> news) {
         this.lastViewedNews = news;
     }
+
+    private String lastAiPromptText = "";
+
+    public String getLastAiPromptText() { return lastAiPromptText; }
+    public void setLastAiPromptText(String text) { this.lastAiPromptText = text;}
 }

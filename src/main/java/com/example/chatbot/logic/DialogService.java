@@ -63,23 +63,7 @@ public class DialogService {
         String trimmed = input.trim();
 
         if (trimmed.equals("/back")) {
-            switch (session.getPendingStep()) {
-                case WAITING_FILTER:
-                    session.setPendingStep(UserSession.PendingStep.WAITING_SOURCE);
-                    return "Выберите источник новостей:\n" +
-                            "1 — РИА Новости\n" +
-                            "2 — Интерфакс\n" +
-                            "3 — Lenta.ru";
-                case VIEWING_NEWS:
-                    session.setPendingStep(UserSession.PendingStep.WAITING_FILTER);
-                    return "Настроить фильтр негатива? (да/нет)";
-                case WAITING_SOURCE:
-                case WAITING_SEARCH:
-                case NONE:
-                default:
-                    session.setPendingStep(UserSession.PendingStep.NONE);
-                    return getMainMenuText();
-            }
+            return handleBack(session);
         }
 
         if (session.getPendingStep() == UserSession.PendingStep.WAITING_SOURCE) {
@@ -94,12 +78,10 @@ public class DialogService {
         }
 
         if (session.getPendingStep() == UserSession.PendingStep.WAITING_AI) {
-            session.setPendingStep(UserSession.PendingStep.NONE);
             String prompt = trimmed;
             try {
                 int newsNumber = Integer.parseInt(trimmed) - 1;
                 List<NewsItem> lastNews = session.getLastViewedNews();
-
                 if (lastNews != null && newsNumber >= 0 && newsNumber < lastNews.size()) {
                     NewsItem selectedNews = lastNews.get(newsNumber);
                     prompt = "Объясни суть этой новости: " + selectedNews.title() + ". " + selectedNews.text();
@@ -150,72 +132,82 @@ public class DialogService {
         return processAnswer(trimmed, session);
     }
 
-    // логика для тг
-    //Обработка нажатий inline-кнопок в Telegram
-public String processCallback(String callbackData, UserSession session) {
-    switch (callbackData) {
-        case "menu_news":
-            session.setPendingStep(UserSession.PendingStep.WAITING_SOURCE);
-            return "Выберите источник новостей:";
-        case "menu_victorina":
-            session.setPendingStep(UserSession.PendingStep.NONE);
-            return startDialog(session);
-        case "menu_search":
-            session.setPendingStep(UserSession.PendingStep.WAITING_SEARCH);
-            return "Введите слово для поиска (например: спорт):";
-        case "source_ria", "source_interfax", "source_lenta":
-            return selectSource(callbackData, session);
-        case "filter_sentiment":
-            return applyFilter(true, session);
-        case "filter_none":
-            return applyFilter(false, session);
-        case "more_news":
-            return getMoreNews(session);
-        case "universal_back":
-            return handleBack(session);
-        case "explain_news":
-            session.setPendingStep(UserSession.PendingStep.WAITING_AI);
-            List<NewsItem> lastNews = session.getLastViewedNews();
-            StringBuilder promptText = new StringBuilder("Выберите новость для объяснения:\n\n");
+    public String processCallback(String callbackData, UserSession session) {
+        switch (callbackData) {
+            case "menu_news":
+                session.setPendingStep(UserSession.PendingStep.WAITING_SOURCE);
+                return "Выберите источник новостей:";
+            case "menu_victorina":
+                session.setPendingStep(UserSession.PendingStep.NONE);
+                return startDialog(session);
+            case "menu_search":
+                session.setPendingStep(UserSession.PendingStep.WAITING_SEARCH);
+                return "Введите слово для поиска (например: спорт):";
+            case "source_ria", "source_interfax", "source_lenta":
+                session.setCurrentSource(callbackData);
+                session.setPendingStep(UserSession.PendingStep.VIEWING_NEWS);
+                return getNewsForSource(session.getCurrentSource(), session);
+            case "filter_sentiment":
+                session.setCurrentFilter(new SentimentFilter(this.sentimentAnalyzer));
+                session.setPendingStep(UserSession.PendingStep.NONE);
+                return "✅ Выбран режим «Только хорошие».\n\n" + getMainMenuText();
+            case "filter_none":
+                session.setCurrentFilter(new NoFilter());
+                session.setPendingStep(UserSession.PendingStep.NONE);
+                return "✅ Выбран режим «Все новости».\n\n" + getMainMenuText();
+            case "more_news":
+                return getMoreNews(session);
+            case "universal_back":
+                return handleBack(session);
+            case "explain_news":
+                session.setPendingStep(UserSession.PendingStep.WAITING_AI);
+                List<NewsItem> lastNews = session.getLastViewedNews();
+                StringBuilder promptText = new StringBuilder("Выберите новость для объяснения:\n\n");
 
-            if (lastNews != null && !lastNews.isEmpty()) {
-                int limit = Math.min(5, lastNews.size());
-                for (int i = 0; i < limit; i++) {
-                    String title = lastNews.get(i).title();
-                    if (title.length() > 40) {
-                        title = title.substring(0, 37) + "...";
+                if (lastNews != null && !lastNews.isEmpty()) {
+                    int limit = Math.min(5, lastNews.size());
+                    for (int i = 0; i < limit; i++) {
+                        String title = lastNews.get(i).title();
+                        if (title.length() > 40) {
+                            title = title.substring(0, 37) + "...";
+                        }
+                        promptText.append(i + 1).append(". ").append(title).append("\n");
                     }
-                    promptText.append(i + 1).append(". ").append(title).append("\n");
+                } else {
+                    promptText.append("Нет загруженных новостей.\n");
                 }
-            } else {
-                promptText.append("Нет загруженных новостей.\n");
-            }
-            return promptText.toString();
-        default:
-            return "Неизвестная команда.";
+                session.setLastAiPromptText(promptText.toString());
+                return promptText.toString();
+            default:
+                return "Неизвестная команда.";
+        }
     }
-}
 
-// логика возврата на шаг назад
-public String handleBack(UserSession session) {
-    switch (session.getPendingStep()) {
-        case WAITING_FILTER:
-            session.setPendingStep(UserSession.PendingStep.WAITING_SOURCE);
-            return "Выберите источник новостей:";
-        case VIEWING_NEWS:
-            session.setPendingStep(UserSession.PendingStep.WAITING_FILTER);
-            return "Настроить фильтр негатива?";
-        case WAITING_SOURCE:
-        case WAITING_SEARCH:
-        case NONE:
-        default:
-            session.setPendingStep(UserSession.PendingStep.NONE);
-            return getMainMenuText();
+    public String handleBack(UserSession session) {
+        switch (session.getPendingStep()) {
+            case VIEWING_NEWS:
+                session.setPendingStep(UserSession.PendingStep.WAITING_SOURCE);
+                return "Выберите источник новостей:";
+            case WAITING_SOURCE:
+                session.setPendingStep(UserSession.PendingStep.NONE);
+                return getMainMenuText();
+            case WAITING_AI:
+                session.setPendingStep(UserSession.PendingStep.NONE);
+                return getMainMenuText();
+            case WAITING_FILTER:
+            case WAITING_SEARCH:
+            case NONE:
+            default:
+                session.setPendingStep(UserSession.PendingStep.NONE);
+                return getMainMenuText();
+        }
     }
-}
 
     public String getMainMenuText() {
-        return "👋 Привет! Я бот-викторина с новостями.\nВыберите действие на клавиатуре ниже:";
+        return "👋 Привет! Я бот-викторина с новостями.\n\n" +
+                "Для начала выберите, какие новости вам показывать:\n" +
+                "🌿 Только хорошие (без негатива)\n" +
+                "🌍 Все новости подряд";
     }
 
     private String handleSourceChoice(String input, UserSession session) {
@@ -253,23 +245,6 @@ public String handleBack(UserSession session) {
         return prefix + newsText;
     }
 
-    public String selectSource(String sourceId, UserSession session) {
-        session.setCurrentSource(sourceId);
-        session.setPendingStep(UserSession.PendingStep.WAITING_FILTER);
-        return "Источник выбран. Настроить фильтр негатива?";
-    }
-
-    public String applyFilter(boolean sentimentEnabled, UserSession session) {
-        NewsFilter filter = sentimentEnabled ? new SentimentFilter(this.sentimentAnalyzer) : new NoFilter();
-        session.setCurrentFilter(filter);
-        session.setPendingStep(UserSession.PendingStep.VIEWING_NEWS);
-
-        String newsText = getNewsForSource(session.getCurrentSource(), session);
-        return sentimentEnabled
-                ? "Включен фильтр негатива.\n\n" + newsText
-                : newsText;
-    }
-
     public String getNewsForSource(String sourceId, UserSession session) {
         session.setCurrentSource(sourceId);
 
@@ -278,14 +253,12 @@ public String handleBack(UserSession session) {
 
         List<NewsItem> newsList = newsBotService.getLatestNews();
 
-        NewsFilter filter = session.getCurrentFilter(); // Получаем фильтр из сессии
+        NewsFilter filter = session.getCurrentFilter();
         if (filter != null) {
-            newsList = filter.filter(newsList); // Применяем фильтр
+            newsList = filter.filter(newsList);
         }
         session.setCurrentNewsFeed(newsList);
         session.setLastViewedNews(newsList);
-        // Пользователь выбрал новый источник — показываем новости с начала,
-        // поэтому сбрасываем смещение, чтобы пагинация "Ещё 5" не продолжила старый список.
         session.setCurrentNewsOffset(0);
         luceneSearchService.indexNews(newsList);
         return newsBotService.formatNewsForTelegram(newsList);
@@ -309,9 +282,9 @@ public String handleBack(UserSession session) {
     public List<NewsItem> getDigestNews(UserSession session){
         VkNewsSource vkSource = new VkNewsSource();
         List<NewsItem> vkNews = vkSource.fetch();
-
         return digestService.getTop4News(vkNews);
     }
+
     public String startDialog(UserSession session) {
         session.setStarted(true);
         String greeting = "Привет! Я бот-викторина. Напиши \\help, чтобы узнать правила.\n\n";
@@ -365,6 +338,7 @@ public String handleBack(UserSession session) {
             feed = session.getCurrentNewsFeed();
         }
         List<NewsItem> foundNews = luceneSearchService.search(keyword);
+        session.setLastViewedNews(foundNews);
         if (foundNews.isEmpty()){
             return "По запросу «" + keyword + "» ничего не найдено.";
         }
