@@ -34,7 +34,8 @@ public class Main {
         SearchHelper searchHelper = new SearchHelper();
         LuceneSearchService luceneSearchService = new LuceneSearchService(searchHelper);
         DigestService digestService = new DigestService();
-        DialogService dialogService = new DialogService(repo, checker, newsService, factory, luceneSearchService, digestService);
+        AiService aiService = new AiService();
+        DialogService dialogService = new DialogService(repo, checker, newsService, factory, luceneSearchService, digestService, aiService);
         SessionManager sessionManager = new SessionManager();
 
         // 1. HTTP для Render

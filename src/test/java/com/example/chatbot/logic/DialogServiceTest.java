@@ -22,6 +22,7 @@ public class DialogServiceTest {
     void setUp() {
         provider = mock(QuestionProvider.class);
         newsBotService = mock(NewsBotService.class);
+        AiService aiService = mock(AiService.class);
         AnswerChecker checker = new AnswerChecker();
 
         // Создаем реальную сессию (или мок)
@@ -29,7 +30,7 @@ public class DialogServiceTest {
 
         service = new DialogService(provider, checker, newsBotService, new NewsSourceFactory(),
                 new LuceneSearchService(new SearchHelper()),
-                new DigestService());
+                new DigestService(), aiService);
     }
 
     @Test
