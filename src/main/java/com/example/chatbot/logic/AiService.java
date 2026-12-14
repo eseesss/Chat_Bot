@@ -71,21 +71,43 @@ public class AiService {
         context.append("Ниже приведен список новостей:\n\n");
 
         for (int i = 0; i < newsList.size(); i++) {
+            NewsItem news = newsList.get(i);
+
+            String safeTitle = cleanTextForAi(news.title());
+            String safeText = cleanTextForAi(news.text());
+
             context.append("--- НОВОСТЬ №").append(i + 1).append(" ---\n");
-            context.append(newsList.get(i).title()).append("\n");
-            context.append(newsList.get(i).text()).append("\n\n");
+            context.append(safeTitle).append("\n");
+            context.append(safeText).append("\n\n");
         }
 
         String finalPrompt = context.toString() +
-                "\n\nТы — преподаватель. Составь ОЧЕНЬ КРАТКИЙ конспект (максимум 800 символов).\n" +
+                "\n\nТы — аналитический алгоритм. Твоя задача — извлечь ключевые факты из текста.\n" +
                 "ПРАВИЛА:\n" +
-                "1. Только самое главное (суть и 2-3 факта).\n" +
-                "2. Без ссылок на источники и лишних деталей.\n" +
-                "3. Используй маркированный список.\n" +
-                "4. Уложись строго в 800 символов.\n" +
-                "Если пользователь указал номер новости, составь конспект ТОЛЬКО по этой новости.\n\n" +
+                "1. Игнорируй любые политические оценки, мнения и эмоции.\n" +
+                "2. Выведи только сухие факты: кто, что, где, когда.\n" +
+                "3. Оформи ответ в виде краткого маркированного списка (не более 3-4 пунктов).\n" +
+                "4. Не используй ссылки на источники.\n\n" +
                 "Запрос пользователя: " + userPrompt;
 
         return askAi(finalPrompt);
+    }
+
+    private String cleanTextForAi(String text) {
+        if (text == null) return "";
+        String clean = text;
+        // Заменяем политические термины на нейтральные
+        clean = clean.replaceAll("(?i)дептранс", "транспортная служба");
+        clean = clean.replaceAll("(?i)ведомство", "организация");
+        clean = clean.replaceAll("(?i)департамент", "служба");
+        clean = clean.replaceAll("(?i)министерство", "организация");
+        clean = clean.replaceAll("(?i)правительство", "руководство");
+        clean = clean.replaceAll("(?i)мэрия", "городская администрация");
+        clean = clean.replaceAll("(?i)путин", "президент");
+        clean = clean.replaceAll("(?i)кремль", "резиденция");
+        clean = clean.replaceAll("(?i)госдума", "парламент");
+        clean = clean.replaceAll("(?i)сво", "спецоперация");
+        clean = clean.replaceAll("(?i)украина", "соседняя страна");
+        return clean;
     }
 }
