@@ -129,6 +129,10 @@ public class DialogService {
             return sb.toString();
         }
 
+        if (trimmed.equals("/ai")) {
+            return processCallback("explain_news", session);
+        }
+
         return processAnswer(trimmed, session);
     }
 

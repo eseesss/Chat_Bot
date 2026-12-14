@@ -4,7 +4,6 @@ import com.example.chatbot.logic.*;
 import com.example.chatbot.model.Question;
 import com.example.chatbot.news.NewsSource;
 import com.example.chatbot.news.NewsSourceFactory;
-import com.example.chatbot.news.VkNewsSource;
 import com.example.chatbot.questions.InMemoryQuestionRepository;
 import com.example.chatbot.questions.QuestionFactory;
 import com.example.chatbot.session.SessionManager;
@@ -19,7 +18,6 @@ import org.telegram.telegrambots.updatesreceivers.DefaultBotSession;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
-import java.io.StringReader;
 import java.util.List;
 
 public class Main {

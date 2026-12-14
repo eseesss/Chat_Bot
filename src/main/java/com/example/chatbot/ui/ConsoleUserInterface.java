@@ -41,6 +41,7 @@ public class ConsoleUserInterface implements UserInterface {
         System.out.println("  /search ___     — поиск новостец по слову");
         System.out.println("  /back           — вернуться в предыдущее меню");
         System.out.println("  /digest         — Бум-новости недели (Топ-4 из ВК)");
+        System.out.println("  /ai             — спросить ИИ о новостях");
 
         while (true) {
             System.out.print("> ");
