@@ -126,6 +126,5 @@ public class UserSession {
 
     private String lastAiPromptText = "";
 
-    public String getLastAiPromptText() { return lastAiPromptText; }
     public void setLastAiPromptText(String text) { this.lastAiPromptText = text;}
 }

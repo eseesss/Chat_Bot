@@ -79,15 +79,31 @@ public class DialogService {
 
         if (session.getPendingStep() == UserSession.PendingStep.WAITING_AI) {
             String prompt = trimmed;
+            boolean isNewsRelated = false;
+
             try {
                 int newsNumber = Integer.parseInt(trimmed) - 1;
                 List<NewsItem> lastNews = session.getLastViewedNews();
                 if (lastNews != null && newsNumber >= 0 && newsNumber < lastNews.size()) {
                     NewsItem selectedNews = lastNews.get(newsNumber);
-                    prompt = "Объясни суть этой новости: " + selectedNews.title() + ". " + selectedNews.text();
+                    return aiService.askAi("Объясни суть этой новости простыми словами, в 2-3 предложениях. Не пересказывай текст дословно:\n\n" + selectedNews.title() + ". " + selectedNews.text());
                 }
             } catch (NumberFormatException e) {
             }
+
+            String lower = trimmed.toLowerCase();
+            if (lower.contains("новост") || lower.contains("объясн")
+                    || lower.contains("суть") || lower.contains("кратк")
+                    || lower.contains("конспект") || lower.contains("расскаж")
+                    || lower.contains("содержан") || lower.contains("о чем")) {
+                isNewsRelated = true;
+            }
+
+            if (!isNewsRelated) {
+                return "🤖 Я могу объяснять только новости из списка.\n\n" +
+                        "Напишите номер новости (1-5) или задайте вопрос вроде «Объясни эти новости».";
+            }
+
             return aiService.explainNews(prompt, session.getLastViewedNews());
         }
 

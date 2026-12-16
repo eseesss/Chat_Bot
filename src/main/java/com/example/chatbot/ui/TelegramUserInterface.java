@@ -83,13 +83,27 @@ public class TelegramUserInterface implements UserInterface {
         for (int i = 0; i < newsList.size(); i++) {
             NewsItem news = newsList.get(i);
 
-            // Если есть реальное фото из ВК — берем его
+            // Если есть реальное фото из ВК — скачиваем его сами
             if (news.imageUrl() != null && !news.imageUrl().isBlank()) {
-                InputMediaPhoto media = new InputMediaPhoto(news.imageUrl());
-                if (i == 0) media.setCaption("🔥 Бум-новости недели (Топ-4):");
-                mediaList.add(media);
+                try {
+                    java.net.URL url = new java.net.URL(news.imageUrl());
+                    java.io.InputStream in = url.openStream();
+                    byte[] imageBytes = in.readAllBytes();
+                    in.close();
+
+                    InputMediaPhoto media = new InputMediaPhoto();
+                    media.setMedia(new ByteArrayInputStream(imageBytes), "vk_photo_" + i + ".jpg");
+                    if (i == 0) media.setCaption("🔥 Бум-новости недели (Топ-4):");
+                    mediaList.add(media);
+                } catch (Exception e) {
+                    System.err.println("Не удалось скачать фото из ВК: " + e.getMessage());
+                    String fallbackUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ac/No_image_available.svg/600px-No_image_available.svg.png";
+                    InputMediaPhoto media = new InputMediaPhoto(fallbackUrl);
+                    if (i == 0) media.setCaption("🔥 Бум-новости недели (Топ-4):");
+                    mediaList.add(media);
+                }
             }
-            // Если фото нет — рисуем карточку через Java (AWT)
+            // Если фото нет — рисуем карточку
             else {
                 try {
                     byte[] imageBytes = stabilityImageService.generateImage(news.title());
@@ -98,8 +112,6 @@ public class TelegramUserInterface implements UserInterface {
                     if (i == 0) media.setCaption("🔥 Бум-новости недели (Топ-4):\n🖼 Иллюстрации подобраны автоматически");
                     mediaList.add(media);
                 } catch (Exception e) {
-                    // Если карточка не нарисовалась, ставим заглушку
-                    System.err.println("Ошибка генерации карточки: " + e.getMessage());
                     String fallbackUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ac/No_image_available.svg/600px-No_image_available.svg.png";
                     InputMediaPhoto media = new InputMediaPhoto(fallbackUrl);
                     if (i == 0) media.setCaption("🔥 Бум-новости недели (Топ-4):");
@@ -107,15 +119,10 @@ public class TelegramUserInterface implements UserInterface {
                 }
             }
         }
-
-        // --- ПРОВЕРКА НА ПУСТОТУ ---
         if (mediaList.isEmpty()) {
             showMessage("Не удалось подготовить картинки для сводки.");
             return;
         }
-        // ---------------------------
-
-        // 2. Формирование сетки кнопок 2x2 + кнопка «Назад»
         List<List<InlineKeyboardButton>> buttonRows = new ArrayList<>();
         List<InlineKeyboardButton> currentRow = new ArrayList<>();
         String[] numberEmojis = {"1️⃣", "2️⃣", "3️⃣", "4️⃣"};

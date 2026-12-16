@@ -44,14 +44,13 @@ public class AiService {
 
             String answer = response.choices().getFirst().message().content();
 
-            // Проверяем на стандартную заглушку модерации
             if (answer.contains("Разговоры на некоторые темы") ||
                     answer.contains("не обладает собственным мнением") ||
                     answer.contains("временно ограничены")) {
 
-                return "🤖 К сожалению, я не могу анализировать эту новость.\n\n" +
-                        "Нейросети (включая GigaChat) имеют встроенные ограничения безопасности и не обсуждают политические и чувствительные темы.\n\n" +
-                        "Но вы можете выбрать новость на другую тему (спорт, наука, технологии), и я с радостью её объясню!";
+                return "🤖 К сожалению, я не могу обработать этот текст.\n\n" +
+                        "Нейросети (включая GigaChat) имеют встроенные ограничения безопасности.\n\n" +
+                        "Попробуйте выбрать другую новость (спорт, наука, технологии).";
             }
 
             return answer;
@@ -67,29 +66,26 @@ public class AiService {
             return askAi(userPrompt);
         }
 
-        StringBuilder context = new StringBuilder();
-        context.append("Ниже приведен список новостей:\n\n");
+        try {
+            int newsNumber = Integer.parseInt(userPrompt.trim()) - 1;
+            if (newsNumber >= 0 && newsNumber < newsList.size()) {
+                NewsItem selected = newsList.get(newsNumber);
+                String safeTitle = cleanTextForAi(selected.title());
 
-        for (int i = 0; i < newsList.size(); i++) {
-            NewsItem news = newsList.get(i);
-
-            String safeTitle = cleanTextForAi(news.title());
-            String safeText = cleanTextForAi(news.text());
-
-            context.append("--- НОВОСТЬ №").append(i + 1).append(" ---\n");
-            context.append(safeTitle).append("\n");
-            context.append(safeText).append("\n\n");
+                String prompt = "Перепиши следующий текст в виде 3-4 кратких тезисов. Не давай оценок, только факты:\n\n" + safeTitle;
+                return askAi(prompt);
+            }
+        } catch (NumberFormatException e) {
         }
 
-        String finalPrompt = context.toString() +
-                "\n\nТы — аналитический алгоритм. Твоя задача — извлечь ключевые факты из текста.\n" +
-                "ПРАВИЛА:\n" +
-                "1. Игнорируй любые политические оценки, мнения и эмоции.\n" +
-                "2. Выведи только сухие факты: кто, что, где, когда.\n" +
-                "3. Оформи ответ в виде краткого маркированного списка (не более 3-4 пунктов).\n" +
-                "4. Не используй ссылки на источники.\n\n" +
-                "Запрос пользователя: " + userPrompt;
+        StringBuilder context = new StringBuilder();
+        context.append("Ниже приведен список заголовков. Перепиши каждый в виде краткого факта (1-2 предложения):\n\n");
+        for (int i = 0; i < newsList.size(); i++) {
+            String safeTitle = cleanTextForAi(newsList.get(i).title());
+            context.append(i + 1).append(". ").append(safeTitle).append("\n");
+        }
 
+        String finalPrompt = context.toString() + "\nЗапрос: " + userPrompt;
         return askAi(finalPrompt);
     }
 
@@ -108,6 +104,7 @@ public class AiService {
         clean = clean.replaceAll("(?i)госдума", "парламент");
         clean = clean.replaceAll("(?i)сво", "спецоперация");
         clean = clean.replaceAll("(?i)украина", "соседняя страна");
+        clean = clean.replaceAll("(?i)москва", "столица");
         return clean;
     }
 }
